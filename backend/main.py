@@ -179,6 +179,60 @@ def logout(request: Request, response: Response):
     return {'ok': True}
 
 
+
+@app.get('/api/favorites')
+def get_favorites(user=Depends(current_user)):
+    with db() as connection:
+        doctors = connection.execute(
+            'SELECT doctor_id FROM favorites WHERE user_id = ? ORDER BY doctor_id',
+            (user['id'],),
+        ).fetchall()
+        services = connection.execute(
+            'SELECT service_id FROM favorite_services WHERE user_id = ? ORDER BY service_id',
+            (user['id'],),
+        ).fetchall()
+    return {
+        'doctors': [row['doctor_id'] for row in doctors],
+        'services': [row['service_id'] for row in services],
+    }
+
+
+class FavoriteChange(BaseModel):
+    saved: bool
+
+
+@app.put('/api/favorites/{kind}/{item_id}')
+def change_favorite(kind: str, item_id: str, body: FavoriteChange,
+                    user=Depends(current_user)):
+    if kind == 'doctors':
+        table, column = 'favorites', 'doctor_id'
+    elif kind == 'services':
+        table, column = 'favorite_services', 'service_id'
+    else:
+        raise HTTPException(404, 'Unknown favorite type.')
+
+    with db() as connection:
+        item = connection.execute(
+            'SELECT id FROM doctors WHERE id = ?',
+            (item_id,),
+        ).fetchone()
+        if item is None:
+            raise HTTPException(404, 'Item not found.')
+
+        if body.saved:
+            connection.execute(
+                f'INSERT INTO {table} (user_id, {column}) VALUES (?, ?) '
+                f'ON CONFLICT (user_id, {column}) DO NOTHING',
+                (user['id'], item_id),
+            )
+        else:
+            connection.execute(
+                f'DELETE FROM {table} WHERE user_id = ? AND {column} = ?',
+                (user['id'], item_id),
+            )
+    return {'saved': body.saved}
+
+
 app.mount(
     '/',
     StaticFiles(directory=ROOT / 'frontend' / 'dist', html=True),

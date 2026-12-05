@@ -311,6 +311,7 @@ async function renderAccountScreen() {
                 <p id="account-email"></p>
                 <p>Your demo account is ready.</p>
                 <p><a class="text-link" href="#home">Back to Home</a></p>
+                <p><a class="text-link" href="#favorites">Favorites</a></p>
             </section>
             <button class="primary-button" id="logout-button" type="button">Log Out</button>
             <p class="stage-message" id="stage-message" role="status"></p>
@@ -426,6 +427,7 @@ function renderHomeDoctors(query = "") {
                     <span>★ ${doctor.rating}</span>
                     <span>${doctor.gender}</span>
                     <a class="home-doctor-info-link" href="#doctor/${doctor.id}">Info</a>
+                    ${favoriteButton(doctor.id)}
                 </div>
             </div>
         </article>
@@ -488,7 +490,7 @@ async function renderHomeScreen() {
 
             <div class="home-tools">
                 <button type="button" id="home-doctor-shortcut">${homeIcon("doctor")}Doctors</button>
-                <button type="button" data-home-feature="Favorites will be available after the favorites page is added.">
+                <button type="button" id="home-favorite-shortcut">
                     ${homeIcon("heart")}Favorite
                 </button>
                 <label class="home-search" for="home-search">
@@ -543,8 +545,14 @@ async function renderHomeScreen() {
         }
         return;
     }
+    await loadFavorites();
+    if (window.location.hash !== "#home")
+        return;
     renderHomeCalendar();
     renderHomeDoctors();
+    document.getElementById("home-favorite-shortcut")?.addEventListener("click", () => {
+        window.location.hash = "favorites";
+    });
     const search = document.getElementById("home-search");
     search.addEventListener("input", () => renderHomeDoctors(search.value));
     document.getElementById("home-doctor-shortcut")?.addEventListener("click", () => {
@@ -606,6 +614,7 @@ function renderDoctorResults(filters) {
             </div>
             <div class="catalog-details">
                 <a class="doctor-info-link" href="#doctor/${doctor.id}">Info</a>
+                ${favoriteButton(doctor.id)}
             </div>
         </article>
     `).join("");
@@ -676,6 +685,9 @@ async function renderDoctorsScreen() {
             </nav>
         </main>
     `;
+    await loadFavorites();
+    if (window.location.hash !== "#doctors")
+        return;
     const filters = {
         query: "",
         gender: "All",
@@ -808,6 +820,9 @@ async function renderDoctorProfile(id) {
     if (window.location.hash !== route) {
         return;
     }
+    await loadFavorites();
+    if (window.location.hash !== route)
+        return;
     const doctor = getDoctorById(id);
     if (!doctor) {
         root.innerHTML = `
@@ -825,7 +840,7 @@ async function renderDoctorProfile(id) {
             <header class="catalog-header">
                 <a class="back-link" href="#doctors" aria-label="Back to doctors">‹</a>
                 <h1 id="profile-title">Doctor Info</h1>
-                <span class="catalog-header-icon">${homeIcon("doctor")}</span>
+                ${favoriteButton(doctor.id)}
             </header>
             <section class="profile-doctor-card" aria-label="Doctor information">
                 <div class="profile-doctor-top">
@@ -880,6 +895,179 @@ async function renderDoctorProfile(id) {
         button.addEventListener("click", () => homeFeatureMessage(button.dataset.profileFeature || ""));
     });
 }
+let savedFavorites = { doctors: [], services: [] };
+let favoriteDataReady = false;
+async function loadFavorites() {
+    favoriteDataReady = false;
+    savedFavorites = { doctors: [], services: [] };
+    try {
+        const data = await apiRequest("/api/favorites");
+        savedFavorites = { doctors: data.doctors, services: data.services };
+        favoriteDataReady = true;
+    }
+    catch (error) {
+        homeFeatureMessage(error instanceof Error ? error.message : "Unable to load favorites.");
+    }
+}
+function favoriteButton(id, kind = "doctors") {
+    const saved = savedFavorites[kind].includes(id);
+    return `
+        <button type="button" class="favorite-toggle" data-favorite-id="${id}"
+            data-favorite-kind="${kind}" aria-pressed="${saved}"
+            aria-label="${saved ? "Remove from favorites" : "Add to favorites"}"
+            ${favoriteDataReady ? "" : "disabled"}>
+            ${homeIcon("heart")}
+        </button>
+    `;
+}
+let favoriteTab = "doctors";
+function renderFavoriteResults() {
+    const list = document.getElementById("favorite-results");
+    if (!list) {
+        return;
+    }
+    document.querySelectorAll("[data-favorite-tab]").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.favoriteTab === favoriteTab));
+    });
+    if (!favoriteDataReady) {
+        list.innerHTML = '<p class="doctor-empty">Favorites could not be loaded. Reopen this page to retry.</p>';
+        return;
+    }
+    if (favoriteTab === "services") {
+        list.innerHTML = homeDoctors.map((doctor) => `
+            <article class="favorite-service-card">
+                <div class="favorite-service-header">
+                    <h2>${doctor.specialty}</h2>
+                    ${favoriteButton(doctor.id, "services")}
+                </div>
+                <p>${doctor.focus}</p>
+                <a class="doctor-info-link" href="#doctor/${doctor.id}">View doctor</a>
+            </article>
+        `).join("");
+        return;
+    }
+    const doctors = homeDoctors.filter((doctor) => savedFavorites.doctors.includes(doctor.id));
+    if (doctors.length === 0) {
+        list.innerHTML = `
+            <div class="doctor-empty">
+                <strong>No favorite doctors yet</strong>
+                <p>Tap the heart on a doctor's card to save their profile.</p>
+                <a class="doctor-info-link" href="#doctors">Browse doctors</a>
+            </div>
+        `;
+        return;
+    }
+    list.innerHTML = doctors.map((doctor) => `
+        <article class="catalog-card">
+            <div class="catalog-card-top">
+                <img class="catalog-portrait" src="/assets/${doctor.avatar}"
+                    alt="Illustrated ${doctor.gender} doctor avatar">
+                <div class="catalog-card-info">
+                    <h2>${doctor.name}</h2>
+                    <p>${doctor.specialty}</p>
+                    <div class="catalog-meta"><span>★ ${doctor.rating}</span><span>${doctor.gender}</span></div>
+                </div>
+            </div>
+            <div class="catalog-details">
+                <a class="doctor-info-link" href="#doctor/${doctor.id}">Info</a>
+                ${favoriteButton(doctor.id)}
+            </div>
+        </article>
+    `).join("");
+}
+async function renderFavoritesScreen() {
+    if (!root) {
+        return;
+    }
+    root.innerHTML = '<main class="home-screen"><p class="catalog-loading">Loading favorites...</p></main>';
+    try {
+        await apiRequest("/api/me");
+    }
+    catch {
+        if (window.location.hash === "#favorites")
+            window.location.hash = "login";
+        return;
+    }
+    await loadFavorites();
+    if (window.location.hash !== "#favorites")
+        return;
+    root.innerHTML = `
+        <main class="home-screen favorites-screen" aria-labelledby="favorites-title">
+            <header class="catalog-header">
+                <a class="back-link" href="#home" aria-label="Back to Home">‹</a>
+                <h1 id="favorites-title">Favorite</h1>
+                <span class="catalog-header-icon">${homeIcon("heart")}</span>
+            </header>
+            <div class="favorite-tabs" aria-label="Favorite categories">
+                <button type="button" data-favorite-tab="doctors">Doctors</button>
+                <button type="button" data-favorite-tab="services">Services</button>
+            </div>
+            <section id="favorite-results" class="catalog-results" aria-label="Favorites"></section>
+            <p class="catalog-notice">Illustrative profiles and service descriptions. Educational demo, not a medical service.</p>
+            <p id="home-status" class="home-status" role="status"></p>
+            <nav class="home-nav" aria-label="Main navigation">
+                <a href="#home">${homeIcon("home")}<span>Home</span></a>
+                <button type="button" data-favorite-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#account">${homeIcon("user")}<span>Profile</span></a>
+                <button type="button" data-favorite-feature="Appointment booking will be added later.">${homeIcon("calendar")}<span>Schedule</span></button>
+            </nav>
+        </main>
+    `;
+    document.querySelectorAll("[data-favorite-tab]").forEach((button) => {
+        button.addEventListener("click", () => {
+            favoriteTab = button.dataset.favoriteTab;
+            renderFavoriteResults();
+        });
+    });
+    document.querySelectorAll("[data-favorite-feature]").forEach((button) => {
+        button.addEventListener("click", () => homeFeatureMessage(button.dataset.favoriteFeature || ""));
+    });
+    renderFavoriteResults();
+}
+const pendingFavorites = new Set();
+root?.addEventListener("click", async (event) => {
+    if (!(event.target instanceof Element))
+        return;
+    const button = event.target.closest("[data-favorite-id]");
+    if (!button || !favoriteDataReady)
+        return;
+    const id = button.dataset.favoriteId || "";
+    const kind = button.dataset.favoriteKind;
+    const key = `${kind}/${id}`;
+    if (pendingFavorites.has(key))
+        return;
+    const saved = !savedFavorites[kind].includes(id);
+    const route = window.location.hash;
+    pendingFavorites.add(key);
+    button.disabled = true;
+    try {
+        await apiRequest(`/api/favorites/${kind}/${id}`, "PUT", { saved });
+        if (window.location.hash !== route)
+            return;
+        savedFavorites[kind] = saved
+            ? [...new Set([...savedFavorites[kind], id])]
+            : savedFavorites[kind].filter((value) => value !== id);
+        if (route === "#favorites") {
+            renderFavoriteResults();
+        }
+        else {
+            root.querySelectorAll("[data-favorite-id]").forEach((item) => {
+                if (item.dataset.favoriteId === id && item.dataset.favoriteKind === kind) {
+                    item.setAttribute("aria-pressed", String(saved));
+                    item.setAttribute("aria-label", saved ? "Remove from favorites" : "Add to favorites");
+                }
+            });
+        }
+        homeFeatureMessage(saved ? "Saved to favorites." : "Removed from favorites.");
+    }
+    catch (error) {
+        homeFeatureMessage(error instanceof Error ? error.message : "Unable to update favorites.");
+    }
+    finally {
+        pendingFavorites.delete(key);
+        button.disabled = false;
+    }
+});
 function renderCurrentScreen() {
     window.clearTimeout(splashTimer);
     const hash = window.location.hash;
@@ -896,6 +1084,9 @@ function renderCurrentScreen() {
             break;
         case "#home":
             void renderHomeScreen();
+            break;
+        case "#favorites":
+            void renderFavoritesScreen();
             break;
         case "#doctors":
             void renderDoctorsScreen();

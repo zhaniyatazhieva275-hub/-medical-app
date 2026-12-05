@@ -1132,3 +1132,80 @@ button:focus-visible {
     font-size: 11px;
     line-height: 1.5;
 }
+
+/* Favorites */
+.favorite-toggle {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border: 1px solid #d4e0ff;
+    border-radius: 50%;
+    background: white;
+    color: var(--blue);
+    cursor: pointer;
+}
+
+.favorite-toggle .home-icon {
+    width: 17px;
+    height: 17px;
+}
+
+.favorite-toggle[aria-pressed="true"] .home-icon {
+    fill: currentColor;
+}
+
+.favorite-toggle:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.favorite-tabs {
+    display: flex;
+    gap: 10px;
+    padding: 0 20px 20px;
+}
+
+.favorite-tabs button {
+    flex: 1;
+    padding: 11px;
+    border: 0;
+    border-radius: 24px;
+    background: #ccd7ff;
+    color: var(--blue);
+    font: inherit;
+    cursor: pointer;
+}
+
+.favorite-tabs button[aria-pressed="true"] {
+    background: var(--blue);
+    color: white;
+}
+
+.favorite-service-card {
+    padding: 12px;
+    border-radius: 15px;
+    background: #ccd7ff;
+}
+
+.favorite-service-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 24px;
+    background: var(--blue);
+    color: white;
+}
+
+.favorite-service-header h2 {
+    margin: 0;
+    font-size: 14px;
+}
+
+.favorite-service-card p {
+    font-size: 13px;
+    line-height: 1.5;
+}
