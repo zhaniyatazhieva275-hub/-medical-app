@@ -321,3 +321,62 @@ button:focus-visible {
         box-shadow: 0 24px 70px #183d9c26;
     }
 }
+
+/* Registration form */
+.register-screen .auth-header {
+    margin-bottom: 22px;
+}
+
+.register-notice {
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 0 0 20px;
+    text-align: center;
+}
+
+.register-form {
+    margin-top: 0;
+    gap: 8px;
+}
+
+.register-form input {
+    margin-bottom: 7px;
+}
+
+.register-form .password-field {
+    margin-bottom: 7px;
+}
+
+.register-form .password-field input {
+    margin-bottom: 0;
+}
+
+.register-form input[type="date"] {
+    color: var(--blue);
+    min-width: 0;
+}
+
+.register-disclaimer {
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: center;
+    color: #526482;
+    margin: 8px 0 0;
+}
+
+.register-form .primary-button {
+    margin-top: 8px;
+}
+
+.register-screen .auth-footer {
+    margin-top: 14px;
+}
+
+.text-link {
+    color: var(--blue);
+    text-decoration: none;
+}
+
+.text-link:hover {
+    text-decoration: underline;
+}

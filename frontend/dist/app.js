@@ -63,7 +63,7 @@ function renderWelcomeScreen() {
         window.location.hash = "login";
     });
     document.getElementById("register-button")?.addEventListener("click", () => {
-        showStageMessage("The Sign Up page will be added in stage 4.");
+        window.location.hash = "register";
     });
 }
 function showStageMessage(message) {
@@ -131,7 +131,114 @@ function renderLoginScreen() {
         showStageMessage("Password recovery is not connected in this stage.");
     });
     document.getElementById("register-link")?.addEventListener("click", () => {
-        showStageMessage("The Sign Up page will be added in stage 4.");
+        window.location.hash = "register";
+    });
+}
+function renderRegisterScreen() {
+    if (!root) {
+        return;
+    }
+    root.innerHTML = `
+        <main class="auth-screen register-screen" aria-labelledby="register-title">
+            <header class="auth-header">
+                <a class="back-link" href="#welcome" aria-label="Go back">‹</a>
+                <h1 id="register-title">New Account</h1>
+            </header>
+
+            <p class="demo-notice register-notice">
+                Educational demo. Use fictional information only.
+            </p>
+
+            <form class="auth-form register-form" id="register-form">
+                <label for="register-name">Full name</label>
+                <input id="register-name" name="name" type="text"
+                    placeholder="Jane Doe" minlength="2" maxlength="100"
+                    autocomplete="off" required>
+
+                <label for="register-password">Password</label>
+                <div class="password-field">
+                    <input id="register-password" name="password" type="password"
+                        placeholder="At least 8 characters" minlength="8"
+                        maxlength="128" autocomplete="new-password" required>
+                    <button id="register-toggle-password" type="button"
+                        aria-controls="register-password" aria-pressed="false">Show</button>
+                </div>
+
+                <label for="register-email">Email</label>
+                <input id="register-email" name="email" type="email"
+                    placeholder="jane@example.com" maxlength="254"
+                    autocomplete="off" required>
+
+                <label for="register-phone">Mobile Number</label>
+                <input id="register-phone" name="phone" type="tel"
+                    placeholder="+1 202 555 0100" maxlength="25"
+                    autocomplete="off" inputmode="tel" required>
+
+                <label for="register-birth">Date Of Birth</label>
+                <input id="register-birth" name="birth_date" type="date"
+                    autocomplete="off" required>
+
+                <p class="register-disclaimer">
+                    This form validates demo information locally.
+                    No account is created or saved yet.
+                </p>
+
+                <button class="primary-button" type="submit">Sign Up</button>
+                <p class="stage-message" id="stage-message" role="status"
+                    aria-live="polite"></p>
+            </form>
+
+            <p class="auth-footer">
+                Already have an account?
+                <a class="text-link" href="#login">Log In</a>
+            </p>
+        </main>
+    `;
+    const form = document.getElementById("register-form");
+    const name = document.getElementById("register-name");
+    const password = document.getElementById("register-password");
+    const phone = document.getElementById("register-phone");
+    const birthDate = document.getElementById("register-birth");
+    const toggle = document.getElementById("register-toggle-password");
+    const today = new Date();
+    const localDate = new Date(today.getTime() - today.getTimezoneOffset() * 60000);
+    birthDate.max = localDate.toISOString().slice(0, 10);
+    toggle.addEventListener("click", () => {
+        const visible = password.type === "password";
+        password.type = visible ? "text" : "password";
+        toggle.textContent = visible ? "Hide" : "Show";
+        toggle.setAttribute("aria-pressed", String(visible));
+    });
+    form.addEventListener("input", () => {
+        name.setCustomValidity("");
+        phone.setCustomValidity("");
+        birthDate.setCustomValidity("");
+        showStageMessage("");
+    });
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (name.value.trim().length < 2) {
+            name.setCustomValidity("Enter at least two characters.");
+            name.reportValidity();
+            return;
+        }
+        const phoneDigits = phone.value.replace(/\D/g, "");
+        if (!/^\+?[\d\s().-]+$/.test(phone.value) ||
+            phoneDigits.length < 7 || phoneDigits.length > 15) {
+            phone.setCustomValidity("Enter a valid demo phone number.");
+            phone.reportValidity();
+            return;
+        }
+        if (birthDate.value > birthDate.max) {
+            birthDate.setCustomValidity("Date of birth cannot be in the future.");
+            birthDate.reportValidity();
+            return;
+        }
+        form.reset();
+        password.type = "password";
+        toggle.textContent = "Show";
+        toggle.setAttribute("aria-pressed", "false");
+        showStageMessage("Form validated successfully. No data was saved. You can return to Log In.");
     });
 }
 function renderCurrentScreen() {
@@ -142,6 +249,9 @@ function renderCurrentScreen() {
             break;
         case "#login":
             renderLoginScreen();
+            break;
+        case "#register":
+            renderRegisterScreen();
             break;
         default:
             renderSplashScreen();
