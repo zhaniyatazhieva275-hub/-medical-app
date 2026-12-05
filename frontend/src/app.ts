@@ -1195,7 +1195,9 @@ async function loadHomeAppointments(day: string): Promise<void> {
             line.className = "home-timeline";
             const time = document.createElement("span");
             time.textContent = appointment.appointment_time;
-            const card = document.createElement("p");
+            const card = document.createElement("a");
+            card.className = "home-appointment-link";
+            card.href = `#appointment/${encodeURIComponent(appointment.id)}`;
             card.textContent = `${appointment.doctor_name} · ${appointment.specialty}`;
             line.append(time, card);
             panel.append(line);
@@ -1385,15 +1387,16 @@ async function renderScheduleScreen(id = "", requestedDay = ""): Promise<void> {
             gender: value("booking-gender"),
             note: value("booking-note"),
         };
-        const submittedDoctor = doctor.name;
         // Freeze the form while a reservation request is pending.
         const controls = Array.from(form.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement>("input, button, select, textarea"));
         const previousStates = controls.map((control) => control.disabled);
         controls.forEach((control) => control.disabled = true);
         try {
-            await apiRequest("/api/appointments", "POST", payload);
+            const saved: { id: string } = await apiRequest(
+                "/api/appointments", "POST", payload
+            );
             if (!form.isConnected) return;
-            form.innerHTML = `<section class="booking-success" role="status"><div class="booking-check">✓</div><h2>Demo appointment saved</h2><p>${submittedDoctor}</p><p>${payload.appointment_date} · ${payload.appointment_time}</p><p>This is a local demonstration, not a real appointment.</p><a class="primary-button" href="#home">Back to Home</a><a class="text-link" href="#doctors">Browse doctors</a></section>`;
+            window.location.hash = `appointment/${encodeURIComponent(saved.id)}`;
         } catch (error) {
             if (!form.isConnected) return;
             submitting = false;
@@ -1407,10 +1410,172 @@ async function renderScheduleScreen(id = "", requestedDay = ""): Promise<void> {
     void loadSlots();
 }
 
+interface AppointmentDetails extends SavedAppointment {
+    booking_for: "self" | "another";
+    patient_name: string;
+    age: number | null;
+    gender: string;
+    note: string;
+}
+
+async function renderAppointmentDetails(id: string): Promise<void> {
+    if (!root) return;
+    const route = window.location.hash;
+    root.innerHTML = `
+        <main class="home-screen appointment-screen">
+            <header class="catalog-header">
+                <a class="back-link" href="#home" aria-label="Back to home">‹</a>
+                <h1>Your Appointment</h1>
+                <span class="catalog-header-icon">${homeIcon("calendar")}</span>
+            </header>
+            <p id="appointment-loading" class="catalog-loading">Loading appointment...</p>
+        </main>
+    `;
+
+    try {
+        await apiRequest("/api/me");
+    } catch {
+        if (window.location.hash === route) window.location.hash = "login";
+        return;
+    }
+
+    let appointment: AppointmentDetails;
+    try {
+        appointment = await apiRequest(`/api/appointments/${encodeURIComponent(id)}`);
+    } catch (error) {
+        if (window.location.hash !== route) return;
+        const loading = document.getElementById("appointment-loading");
+        if (loading) {
+            loading.textContent = error instanceof Error ? error.message : "Appointment unavailable.";
+        }
+        return;
+    }
+    if (window.location.hash !== route) return;
+
+    const doctor = getDoctorById(appointment.doctor_id);
+    const upcoming = appointment.status === "upcoming";
+
+    root.innerHTML = `
+        <main class="home-screen appointment-screen" aria-labelledby="appointment-title">
+            <header class="catalog-header">
+                <a class="back-link" href="#home" aria-label="Back to home">‹</a>
+                <h1 id="appointment-title">Your Appointment</h1>
+                <span class="catalog-header-icon">${homeIcon("calendar")}</span>
+            </header>
+            <p class="booking-demo">Educational demo only · Not a real medical appointment.</p>
+            <section class="booking-doctor">
+                ${doctor ? `<img src="/assets/${doctor.avatar}" alt="Doctor avatar">` : ""}
+                <div>
+                    <strong id="appointment-doctor"></strong>
+                    <p id="appointment-specialty"></p>
+                    ${doctor ? `<span>★ ${doctor.rating} · ${doctor.gender}</span>` : ""}
+                </div>
+            </section>
+            <section class="appointment-section appointment-time-section">
+                <div>
+                    <p class="appointment-date" id="appointment-date"></p>
+                    <p id="appointment-time"></p>
+                </div>
+                <span class="appointment-status" id="appointment-state" role="status"></span>
+            </section>
+            <section class="appointment-section">
+                <h2>Patient Details</h2>
+                <dl class="appointment-fields">
+                    <div><dt>Booking For</dt><dd id="appointment-for"></dd></div>
+                    <div><dt>Full Name</dt><dd id="appointment-name"></dd></div>
+                    <div><dt>Age</dt><dd id="appointment-age"></dd></div>
+                    <div><dt>Gender</dt><dd id="appointment-gender"></dd></div>
+                    <div><dt>Duration</dt><dd>30 minutes</dd></div>
+                </dl>
+            </section>
+            <section class="appointment-section appointment-note-section">
+                <h2>Demo Note</h2>
+                <p id="appointment-note"></p>
+            </section>
+            <section class="appointment-actions">
+                <p id="appointment-feedback" class="home-status" role="status"></p>
+                ${upcoming ? `
+                    <button id="appointment-cancel" class="secondary-button" type="button">Cancel Appointment</button>
+                    <div id="cancel-confirmation" class="appointment-confirmation" hidden>
+                        <p>Cancel this demo appointment? This releases your reservation.</p>
+                        <button id="keep-appointment" class="secondary-button" type="button">Keep Appointment</button>
+                        <button id="confirm-cancel" class="primary-button" type="button">Yes, Cancel</button>
+                    </div>
+                ` : ""}
+                <a class="primary-button" href="#home">Back to Home</a>
+            </section>
+            <nav class="home-nav" aria-label="Main navigation">
+                <a href="#home">${homeIcon("home")}<span>Home</span></a>
+                <button id="appointment-message" type="button">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#account">${homeIcon("user")}<span>Profile</span></a>
+                <a class="active" href="#schedule">${homeIcon("calendar")}<span>Schedule</span></a>
+            </nav>
+        </main>
+    `;
+
+    function showText(elementId: string, value: string): void {
+        const element = document.getElementById(elementId);
+        if (element) element.textContent = value;
+    }
+
+    showText("appointment-doctor", appointment.doctor_name);
+    showText("appointment-specialty", appointment.specialty);
+    showText("appointment-date", appointment.appointment_date);
+    showText("appointment-time", `${appointment.appointment_time} · 30 minutes`);
+    showText("appointment-state", appointment.status);
+    showText("appointment-for", appointment.booking_for === "self" ? "Yourself" : "Another Person");
+    showText("appointment-name", appointment.patient_name);
+    showText("appointment-age", appointment.age === null ? "Not specified" : String(appointment.age));
+    showText("appointment-gender", appointment.gender || "Not specified");
+    showText("appointment-note", appointment.note || "No demo note provided.");
+    document.getElementById("appointment-message")?.addEventListener("click", () => {
+        showText("appointment-feedback", "Messaging will be available later.");
+    });
+
+    const cancel = document.getElementById("appointment-cancel") as HTMLButtonElement | null;
+    const confirmation = document.getElementById("cancel-confirmation");
+    const keep = document.getElementById("keep-appointment") as HTMLButtonElement | null;
+    const confirm = document.getElementById("confirm-cancel") as HTMLButtonElement | null;
+    if (!cancel || !confirmation || !keep || !confirm) return;
+
+    cancel.addEventListener("click", () => {
+        confirmation.hidden = false;
+        cancel.hidden = true;
+        keep.focus();
+    });
+    keep.addEventListener("click", () => {
+        confirmation.hidden = true;
+        cancel.hidden = false;
+        cancel.focus();
+    });
+    confirm.addEventListener("click", async () => {
+        confirm.disabled = true;
+        keep.disabled = true;
+        try {
+            await apiRequest(`/api/appointments/${encodeURIComponent(id)}/cancel`, "PATCH");
+            if (window.location.hash !== route) return;
+            await renderAppointmentDetails(id);
+            if (window.location.hash === route) {
+                showText("appointment-feedback", "Demo appointment cancelled. Your reservation has been released.");
+            }
+        } catch (error) {
+            if (!confirm.isConnected) return;
+            showText("appointment-feedback", error instanceof Error ? error.message : "Cancellation failed.");
+            confirm.disabled = false;
+            keep.disabled = false;
+        }
+    });
+}
+
 function renderCurrentScreen(): void {
     window.clearTimeout(splashTimer);
 
     const hash = window.location.hash;
+    if (hash.startsWith("#appointment/")) {
+        void renderAppointmentDetails(hash.slice("#appointment/".length));
+        return;
+    }
+
     if (hash.startsWith("#doctor/")) {
         void renderDoctorProfile(hash.slice("#doctor/".length));
         return;

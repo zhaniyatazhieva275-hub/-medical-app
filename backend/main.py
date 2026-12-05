@@ -354,6 +354,48 @@ def list_appointments(user=Depends(current_user)):
     return [dict(row) for row in rows]
 
 
+@app.get('/api/appointments/{appointment_id}')
+def appointment_details(appointment_id: str, user=Depends(current_user)):
+    with db() as connection:
+        row = connection.execute(
+            '''
+            SELECT a.id, a.doctor_id, d.name AS doctor_name, d.specialty,
+                   a.appointment_date, a.appointment_time, a.booking_for,
+                   a.patient_name, a.age, a.gender, a.note, a.status
+            FROM appointments AS a
+            JOIN doctors AS d ON d.id = a.doctor_id
+            WHERE a.id = ? AND a.user_id = ?
+            ''',
+            (appointment_id, user['id']),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(404, 'Appointment not found.')
+    return dict(row)
+
+
+@app.patch('/api/appointments/{appointment_id}/cancel')
+def cancel_appointment(appointment_id: str, user=Depends(current_user)):
+    with db() as connection:
+        result = connection.execute(
+            '''
+            UPDATE appointments
+            SET status = 'cancelled'
+            WHERE id = ? AND user_id = ? AND status = 'upcoming'
+            RETURNING id, status
+            ''',
+            (appointment_id, user['id']),
+        ).fetchone()
+        if result is None:
+            existing = connection.execute(
+                'SELECT id FROM appointments WHERE id = ? AND user_id = ?',
+                (appointment_id, user['id']),
+            ).fetchone()
+            if existing is None:
+                raise HTTPException(404, 'Appointment not found.')
+            raise HTTPException(409, 'Only upcoming appointments can be cancelled.')
+    return dict(result)
+
+
 app.mount(
     '/',
     StaticFiles(directory=ROOT / 'frontend' / 'dist', html=True),

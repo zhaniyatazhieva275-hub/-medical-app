@@ -1394,3 +1394,123 @@ button:focus-visible {
     color: #425981;
     font-size: 12px;
 }
+
+/* Appointment details */
+.home-appointment-link {
+    display: block;
+    padding: 8px 12px;
+    background: #edf1ff;
+    border-radius: 9px;
+    color: var(--blue);
+    text-decoration: none;
+    line-height: 1.4;
+}
+
+.home-appointment-link:hover,
+.home-appointment-link:focus-visible {
+    text-decoration: underline;
+}
+
+.appointment-section {
+    margin: 0 22px;
+    padding: 20px 0;
+    border-top: 1px solid #9cb2f7;
+}
+
+.appointment-section h2 {
+    margin: 0 0 14px;
+    color: var(--blue);
+    font-size: 15px;
+}
+
+.appointment-time-section {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.appointment-time-section p {
+    margin: 5px 0;
+    font-size: 13px;
+    color: #425981;
+}
+
+.appointment-time-section .appointment-date {
+    background: var(--blue);
+    border-radius: 20px;
+    padding: 6px 14px;
+    color: white;
+}
+
+.appointment-status {
+    padding: 6px 12px;
+    border-radius: 20px;
+    background: #e8edff;
+    color: var(--blue);
+    font-size: 12px;
+    text-transform: capitalize;
+}
+
+.appointment-fields {
+    margin: 0;
+    font-size: 13px;
+}
+
+.appointment-fields div {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 10px;
+    padding: 6px 0;
+}
+
+.appointment-fields dt {
+    color: #52617c;
+}
+
+.appointment-fields dd {
+    margin: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.appointment-note-section p {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 0;
+}
+
+.appointment-actions {
+    display: grid;
+    gap: 10px;
+    margin: 12px 22px 26px;
+}
+
+.appointment-actions > a,
+.appointment-actions > button,
+.appointment-confirmation > button {
+    width: 100%;
+    text-align: center;
+}
+
+.appointment-confirmation:not([hidden]) {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    background: #edf1ff;
+    border-radius: 16px;
+    font-size: 13px;
+}
+
+.appointment-confirmation p {
+    margin: 0;
+    line-height: 1.5;
+}
+
+.appointment-actions > a {
+    display: block;
+    box-sizing: border-box;
+    text-decoration: none;
+}
