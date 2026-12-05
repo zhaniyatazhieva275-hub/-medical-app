@@ -532,6 +532,11 @@ def send_message(doctor_id: str, body: MessageCreate, user=Depends(current_user)
 
 def create_notification(connection, user_id: str, kind: str, title: str,
                         body: str, target_id: str):
+    preference = connection.execute(
+        'SELECT notifications FROM users WHERE id = ?', (user_id,),
+    ).fetchone()
+    if preference is None or not preference['notifications']:
+        return
     connection.execute(
         """
         INSERT INTO notifications (
@@ -587,6 +592,154 @@ def read_notification(notification_id: str, user=Depends(current_user)):
         if row is None:
             raise HTTPException(404, 'Notification not found.')
     return {'id': notification_id, 'is_read': 1}
+
+
+class ProfileUpdate(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: str = Field(min_length=5, max_length=254)
+    phone: str = Field(default='', max_length=25)
+    birth: str = Field(default='', max_length=10)
+
+
+@app.patch('/api/me')
+def update_profile(body: ProfileUpdate, user=Depends(current_user)):
+    name = body.name.strip()
+    email = body.email.strip().lower()
+    phone = normalize_phone(body.phone)
+    if len(name) < 2 or not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', email):
+        raise HTTPException(400, 'Enter a valid fictional name and email.')
+    if body.birth:
+        try:
+            birth = date.fromisoformat(body.birth)
+        except ValueError:
+            raise HTTPException(400, 'Invalid birth date.')
+        if birth > date.today():
+            raise HTTPException(400, 'Birth date cannot be in the future.')
+    try:
+        with db() as connection:
+            row = connection.execute(
+                """
+                UPDATE users SET name = ?, email = ?, phone = ?, birth = ?
+                WHERE id = ?
+                RETURNING id, name, email, phone, birth, notifications
+                """,
+                (name, email, phone, body.birth, user['id']),
+            ).fetchone()
+            if row is None:
+                raise HTTPException(404, 'Account not found.')
+    except Exception as error:
+        if getattr(error, 'sqlstate', None) == '23505' or getattr(error, 'sqlite_errorname', '') == 'SQLITE_CONSTRAINT_UNIQUE':
+            raise HTTPException(409, 'This email or phone is already used.') from error
+        raise
+    return dict(row)
+
+
+class NotificationPreference(BaseModel):
+    enabled: bool = Field(strict=True)
+
+
+@app.patch('/api/settings/notifications')
+def set_notification_preference(body: NotificationPreference, user=Depends(current_user)):
+    with db() as connection:
+        connection.execute(
+            'UPDATE users SET notifications = ? WHERE id = ?',
+            (int(body.enabled), user['id']),
+        )
+    return {'enabled': body.enabled}
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+@app.post('/api/settings/password')
+def change_password(body: PasswordChange, request: Request, user=Depends(current_user)):
+    if body.current_password == body.new_password:
+        raise HTTPException(400, 'Choose a different password.')
+    with db() as connection:
+        row = connection.execute('SELECT password_hash FROM users WHERE id = ?', (user['id'],)).fetchone()
+        if row is None or not verify_password(body.current_password, row['password_hash']):
+            raise HTTPException(403, 'Current password is incorrect.')
+        changed = connection.execute(
+            'UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ? RETURNING id',
+            (password_hash(body.new_password), user['id'], row['password_hash']),
+        ).fetchone()
+        if changed is None:
+            raise HTTPException(409, 'Password changed. Try again.')
+        connection.execute(
+            'DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?',
+            (user['id'], digest(request.cookies.get(COOKIE_NAME, ''))),
+        )
+    return {'ok': True}
+
+
+class AccountDeletion(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+    confirmation: Literal['DELETE']
+
+
+@app.post('/api/settings/delete-account')
+def delete_account(body: AccountDeletion, response: Response, user=Depends(current_user)):
+    with db() as connection:
+        row = connection.execute('SELECT password_hash FROM users WHERE id = ?', (user['id'],)).fetchone()
+        if row is None or not verify_password(body.password, row['password_hash']):
+            raise HTTPException(403, 'Current password is incorrect.')
+        deleted = connection.execute(
+            'DELETE FROM users WHERE id = ? AND password_hash = ? RETURNING id',
+            (user['id'], row['password_hash']),
+        ).fetchone()
+        if deleted is None:
+            raise HTTPException(409, 'Account changed. Try again.')
+    response.delete_cookie(COOKIE_NAME, httponly=True, samesite='strict')
+    return {'ok': True}
+
+
+@app.get('/api/demo-payments')
+def list_demo_payments(user=Depends(current_user)):
+    with db() as connection:
+        refresh_demo_appointment_status(connection, user['id'])
+        rows = connection.execute(
+            """
+            SELECT a.id, a.doctor_id, d.name AS doctor_name, a.appointment_date,
+                   a.appointment_time, a.status, COALESCE(p.amount, d.price) AS price,
+                   p.id AS payment_id
+            FROM appointments AS a
+            JOIN doctors AS d ON d.id = a.doctor_id
+            LEFT JOIN demo_payments AS p ON p.appointment_id = a.id
+            WHERE a.user_id = ?
+            ORDER BY a.appointment_date, a.appointment_time
+            """, (user['id'],),
+        ).fetchall()
+    return [{**dict(row), 'paid': row['payment_id'] is not None} for row in rows]
+
+
+@app.post('/api/demo-payments/{appointment_id}')
+def simulate_payment(appointment_id: str, user=Depends(current_user)):
+    with db() as connection:
+        refresh_demo_appointment_status(connection, user['id'])
+        # Updating the row serializes payment and cancellation in PostgreSQL.
+        row = connection.execute(
+            'UPDATE appointments SET status = status WHERE id = ? AND user_id = ? RETURNING status, doctor_id',
+            (appointment_id, user['id']),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(404, 'Appointment not found.')
+        existing = connection.execute(
+            'SELECT id, amount FROM demo_payments WHERE appointment_id = ?', (appointment_id,),
+        ).fetchone()
+        if existing is not None:
+            return {**dict(existing), 'demo': True}
+        if row['status'] != 'upcoming':
+            raise HTTPException(409, 'Only upcoming demo appointments can be paid.')
+        doctor = connection.execute('SELECT price FROM doctors WHERE id = ?', (row['doctor_id'],)).fetchone()
+        payment_id = uuid.uuid4().hex
+        amount = doctor['price']
+        connection.execute(
+            'INSERT INTO demo_payments (id, appointment_id, amount, created_at) VALUES (?, ?, ?, ?)',
+            (payment_id, appointment_id, amount, int(time.time() * 1000)),
+        )
+    return {'id': payment_id, 'amount': amount, 'demo': True}
 
 
 app.mount(

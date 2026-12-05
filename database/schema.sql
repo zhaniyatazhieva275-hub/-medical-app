@@ -108,3 +108,10 @@ CREATE TABLE IF NOT EXISTS notifications (
 
 CREATE INDEX IF NOT EXISTS notifications_user_created_index
     ON notifications(user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS demo_payments (
+    id TEXT PRIMARY KEY,
+    appointment_id TEXT NOT NULL UNIQUE REFERENCES appointments(id) ON DELETE CASCADE,
+    amount INTEGER NOT NULL CHECK (amount >= 0),
+    created_at BIGINT NOT NULL
+);

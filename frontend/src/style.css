@@ -2063,3 +2063,73 @@ button:focus-visible {
 .notification-content small {
     color: #526389;
 }
+
+/* Account pages */
+.account-screen .catalog-header { padding-bottom: 24px; }
+.account-identity { text-align: center; padding: 4px 20px 24px; }
+.account-avatar { display: grid; place-items: center; width: 100px; height: 100px; margin: 0 auto 10px; border-radius: 50%; background: #d4deff; color: var(--blue); font-size: 44px; font-weight: 700; }
+.account-avatar .home-icon { width: 48px; height: 48px; }
+.account-identity h2 { margin: 8px 0; font-size: 22px; overflow-wrap: anywhere; }
+.account-identity p { color: #53617b; font-size: 13px; overflow-wrap: anywhere; }
+.account-menu { display: grid; gap: 8px; padding: 0 22px 24px; }
+.account-menu-item { width: 100%; display: grid; grid-template-columns: 40px 1fr 16px; align-items: center; gap: 12px; min-height: 52px; padding: 4px 0; background: transparent; border: 0; color: #182441; text-decoration: none; font: inherit; text-align: left; cursor: pointer; }
+.account-menu-item > span:last-child { color: var(--blue); font-size: 22px; }
+.account-menu-icon { display: grid; place-items: center; width: 40px; height: 40px; background: #d4deff; color: var(--blue); border-radius: 50%; }
+.account-menu-icon .home-icon { width: 21px; height: 21px; }
+.account-feedback { min-height: 20px; margin: 6px 22px 16px; color: #526482; font-size: 13px; line-height: 1.5; }
+.account-copy { padding: 0 24px 24px; color: #40516e; line-height: 1.6; font-size: 14px; }
+.account-copy h2 { color: var(--blue); font-size: 17px; }
+.account-dialog { border: 0; border-radius: 24px; padding: 24px; width: min(390px, calc(100% - 30px)); text-align: center; color: #182441; }
+.account-dialog::backdrop { background: #245cf477; }
+.account-dialog h2 { color: var(--blue); font-size: 20px; }
+.account-dialog-actions { display: flex; gap: 8px; }
+.account-dialog-actions button { font-size: 14px; }
+.account-dialog .account-feedback { margin: 8px 0 0; }
+.account-form { display: grid; gap: 16px; margin: 0 24px 24px; }
+.account-form label { display: grid; gap: 8px; font-size: 14px; font-weight: 600; color: #182441; }
+.account-form input { min-height: 44px; width: 100%; padding: 10px 14px; border: 1px solid transparent; border-radius: 12px; background: #e9eeff; color: #182441; font: inherit; }
+.account-form input:focus { outline: 2px solid var(--blue); }
+.account-form .primary-button, .account-form .secondary-button { justify-self: center; font-size: 15px; }
+
+
+/* Settings */
+.account-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: #182441; font-weight: 600; }
+.account-switch-row input { appearance: none; width: 48px; height: 27px; background: #ccd7ff; border-radius: 20px; position: relative; cursor: pointer; flex-shrink: 0; }
+.account-switch-row input::after { content: ""; position: absolute; width: 21px; height: 21px; background: white; border-radius: 50%; top: 3px; left: 3px; transition: transform .15s; }
+.account-switch-row input:checked { background: var(--blue); }
+.account-switch-row input:checked::after { transform: translateX(21px); }
+.account-switch-row input:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.account-switch-row input:disabled { opacity: .6; }
+
+
+/* Demo payment */
+.payment-total { display: grid; text-align: center; gap: 8px; border-radius: 22px; padding: 28px 16px; background: var(--blue); color: white; }
+.payment-total strong { font-size: 38px; }
+.payment-total small { color: #e6ecff; }
+.payment-summary { display: flex; gap: 14px; align-items: center; margin: 18px 0; padding: 14px; border-radius: 18px; background: #d4deff; }
+.payment-summary img { width: 65px; height: 65px; border-radius: 50%; object-fit: cover; }
+.payment-summary p, .payment-method p { margin: 4px 0 0; font-size: 12px; }
+.payment-method { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #e1e8ff; padding: 12px 0; }
+.payment-pay { display: block; margin: 18px auto; font-size: 16px; }
+.payment-pay[hidden] { display: none; }
+.payment-list-item { display: grid; gap: 6px; background: #e9eeff; padding: 14px; border-radius: 16px; margin: 10px 0; color: #24498e; text-decoration: none; }
+.payment-list-item span { font-size: 12px; }
+
+
+/* Help center */
+.help-banner { background: var(--blue); color: white; padding: 14px 0 22px; margin-top: -8px; }
+.help-banner .catalog-header, .help-banner .catalog-header .back-link { color: white; }
+.help-banner p { text-align: center; margin: 0 0 18px; font-size: 14px; }
+.help-search { display: flex; align-items: center; margin: 0 22px; padding: 0 14px; gap: 8px; background: white; color: var(--blue); border-radius: 24px; }
+.help-search input { width: 100%; border: 0; min-height: 42px; background: transparent; font: inherit; color: #182441; }
+.help-tabs { display: flex; gap: 8px; margin: 18px 22px 0; }
+.help-tabs button { flex: 1; border: 0; background: #d4deff; color: var(--blue); border-radius: 22px; padding: 10px 6px; cursor: pointer; font: inherit; font-size: 13px; }
+.help-tabs button.active { color: white; background: var(--blue); }
+.help-categories { margin-top: 10px; }
+.help-categories[hidden] { display: none; }
+.help-categories button { font-size: 11px; padding: 7px 5px; }
+.help-results { display: grid; gap: 12px; padding: 22px; font-size: 14px; color: #40516e; line-height: 1.5; }
+.help-results details { border-radius: 14px; background: #e9eeff; padding: 12px 14px; }
+.help-results summary { color: #24498e; cursor: pointer; font-weight: 600; }
+.help-results details p { margin: 12px 0 0; }
+

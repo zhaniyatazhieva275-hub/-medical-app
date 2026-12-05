@@ -324,46 +324,114 @@ async function apiRequest(path: string, method = "GET", body?: object): Promise<
     return data;
 }
 
-async function renderAccountScreen(): Promise<void> {
-    if (!root) return;
-    root.innerHTML = `
-        <main class="auth-screen" aria-labelledby="account-title">
-            <header class="auth-header">
-                <h1 id="account-title">My Account</h1>
-            </header>
-            <section class="auth-intro">
-                <h2 id="account-name">Loading account...</h2>
-                <p id="account-email"></p>
-                <p>Your demo account is ready.</p>
-                <p><a class="text-link" href="#home">Back to Home</a></p>
-                <p><a class="text-link" href="#favorites">Favorites</a></p>
-                <p><a class="text-link" href="#appointments">All Appointments</a></p>
-                <p><a class="text-link" href="#messages">Messages</a></p>
-            </section>
-            <button class="primary-button" id="logout-button" type="button">Log Out</button>
-            <p class="stage-message" id="stage-message" role="status"></p>
-        </main>
-    `;
+interface DemoAccount {
+    id: string;
+    name: string;
+    email: string;
+    phone: string;
+    birth: string;
+    notifications: number;
+}
+
+function accountHeader(title: string, back = "#account"): string {
+    return `<header class="catalog-header"><a class="back-link" href="${back}" aria-label="Go back">‹</a><h1>${title}</h1><span></span></header>`;
+}
+
+function accountNavigation(): string {
+    return `<nav class="home-nav" aria-label="Main navigation">
+        <a href="#home">${homeIcon("home")}<span>Home</span></a>
+        <a href="#messages">${homeIcon("chat")}<span>Messages</span></a>
+        <a href="#account" class="active" aria-current="page">${homeIcon("user")}<span>Profile</span></a>
+        <a href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
+    </nav>`;
+}
+
+function accountMenuItem(label: string, icon: string, href: string): string {
+    return `<a class="account-menu-item" href="${href}"><span class="account-menu-icon">${homeIcon(icon)}</span><span>${label}</span><span aria-hidden="true">›</span></a>`;
+}
+
+function accountText(id: string, value: string): void {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+}
+
+async function loadAccount(route: string): Promise<DemoAccount | null> {
     try {
         const user = await apiRequest("/api/me");
-        if (window.location.hash !== "#account") return;
-        const nameElement = document.getElementById("account-name");
-        const emailElement = document.getElementById("account-email");
-        if (nameElement) nameElement.textContent = user.name;
-        if (emailElement) emailElement.textContent = user.email;
-    } catch {
-        if (window.location.hash === "#account") window.location.hash = "login";
-        return;
+        return window.location.hash === route ? user : null;
+    } catch (error) {
+        if (window.location.hash === route) {
+            if (error instanceof Error && error.message === "Please log in.") {
+                window.location.hash = "login";
+            } else {
+                accountText("account-feedback", error instanceof Error ? error.message : "Unable to load account.");
+            }
+        }
+        return null;
     }
+}
 
-    document.getElementById("logout-button")?.addEventListener("click", async () => {
+async function renderAccountScreen(): Promise<void> {
+    if (!root) return;
+    const route = "#account";
+    root.innerHTML = `<main class="home-screen account-screen">
+        ${accountHeader("My Profile", "#home")}
+        <section class="account-identity">
+            <div class="account-avatar" id="account-avatar">${homeIcon("user")}</div>
+            <h2 id="account-name">Loading...</h2>
+            <p id="account-email"></p>
+        </section>
+        <section class="account-menu" aria-label="Profile menu">
+            ${accountMenuItem("Profile", "user", "#edit-profile")}
+            ${accountMenuItem("Favorite", "heart", "#favorites")}
+            ${accountMenuItem("Payment Method", "wallet", "#payment")}
+            ${accountMenuItem("Privacy Policy", "shield", "#privacy")}
+            ${accountMenuItem("Settings", "settings", "#settings")}
+            ${accountMenuItem("Help", "help", "#help")}
+            <button type="button" class="account-menu-item" id="logout-button"><span class="account-menu-icon">${homeIcon("logout")}</span><span>Logout</span><span>›</span></button>
+        </section>
+        <p class="account-feedback" id="account-feedback" role="status"></p>
+        <dialog class="account-dialog" id="logout-dialog">
+            <h2>Logout</h2><p>Are you sure you want to log out?</p>
+            <div class="account-dialog-actions"><button class="secondary-button" id="keep-session">Cancel</button><button class="primary-button" id="confirm-logout">Yes, Logout</button></div>
+            <p class="account-feedback" id="logout-feedback" role="status"></p>
+        </dialog>
+        ${accountNavigation()}
+    </main>`;
+    const user = await loadAccount(route);
+    if (!user) return;
+    accountText("account-avatar", user.name.trim().charAt(0).toUpperCase());
+    accountText("account-name", user.name);
+    accountText("account-email", user.email);
+    const dialog = document.getElementById("logout-dialog") as HTMLDialogElement;
+    document.getElementById("logout-button")?.addEventListener("click", () => dialog.showModal());
+    document.getElementById("keep-session")?.addEventListener("click", () => dialog.close());
+    const confirm = document.getElementById("confirm-logout") as HTMLButtonElement;
+    confirm.addEventListener("click", async () => {
+        confirm.disabled = true;
         try {
             await apiRequest("/api/logout", "POST");
             window.location.hash = "welcome";
         } catch (error) {
-            showStageMessage(error instanceof Error ? error.message : "Logout failed.");
+            accountText("logout-feedback", error instanceof Error ? error.message : "Logout failed.");
+            confirm.disabled = false;
         }
     });
+}
+
+async function renderPrivacyScreen(): Promise<void> {
+    if (!root) return;
+    root.innerHTML = `<main class="home-screen account-screen">
+        ${accountHeader("Privacy Policy")}
+        <article class="account-copy"><h2>Educational demonstration</h2>
+        <p>medical-app is a student project, not a clinic, medical service or payment provider.</p>
+        <h2>Demo data</h2><p>The project stores demo account details, bookings, favorites, reviews and messages in its database. Use fictional information only. Never enter real medical, identity or bank details.</p>
+        <h2>Access</h2><p>Account records are linked to the signed-in user. Passwords are hashed and session cookies are used for authentication. This prototype is not intended for production use.</p>
+        <h2>Medical information</h2><p>All doctors and chat replies are fictional. No diagnoses, treatment or real appointments are provided.</p></article>
+        <p class="account-feedback" id="account-feedback" role="status"></p>
+        ${accountNavigation()}
+    </main>`;
+    await loadAccount("#privacy");
 }
 
 interface HomeDoctor {
@@ -429,6 +497,10 @@ const homeIcons: Record<string, string> = {
     bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/>',
     doctor: '<path d="M4 3v6a5 5 0 0 0 10 0V3M4 3h3m4 0h3M9 14v3a4 4 0 0 0 8 0v-3"/><circle cx="17" cy="11" r="3"/>',
+    wallet: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-5 4h2"/>',
+    shield: '<path d="m12 2 8 4v6c0 5-8 10-8 10S4 17 4 12V6z"/><path d="m9 12 2 2 4-4"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/>',
+    logout: '<path d="M10 4H4v16h6m4-12 4 4-4 4m-6-4h13"/>',
     search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>',
 };
 
@@ -534,8 +606,7 @@ async function renderHomeScreen(): Promise<void> {
                 </div>
                 <button class="home-round notification-bell" id="notification-shortcut"
                     type="button" aria-label="Notifications">${homeIcon("bell")}<span id="notification-count" hidden></span></button>
-                <button class="home-round" data-home-feature="Settings will be added later."
-                    type="button" aria-label="Settings">${homeIcon("settings")}</button>
+                <a class="home-round" href="#settings" aria-label="Settings">${homeIcon("settings")}</a>
             </header>
 
             <div class="home-tools">
@@ -1497,6 +1568,7 @@ async function renderAppointmentDetails(id: string): Promise<void> {
             </section>
             <section class="appointment-actions">
                 <p id="appointment-feedback" class="home-status" role="status"></p>
+                ${upcoming ? `<a class="primary-button" href="#payment/${encodeURIComponent(id)}">Demo Payment</a>` : ""}
                 ${upcoming ? `
                     <button id="appointment-cancel" class="secondary-button" type="button">Cancel Appointment</button>
                     <div id="cancel-confirmation" class="appointment-confirmation" hidden>
@@ -2164,10 +2236,301 @@ async function renderNotificationsScreen(): Promise<void> {
     }
 }
 
+async function renderEditProfileScreen(): Promise<void> {
+    if (!root) return;
+    const route = "#edit-profile";
+    root.innerHTML = `<main class="home-screen account-screen">
+        ${accountHeader("Profile")}
+        <section class="account-identity"><div id="edit-avatar" class="account-avatar">${homeIcon("user")}</div><p>Use fictional details for this demo.</p></section>
+        <form id="edit-profile-form" class="account-form">
+            <label>Full Name<input name="name" required minlength="2" maxlength="100" autocomplete="off"></label>
+            <label>Phone Number<input name="phone" type="tel" maxlength="25" autocomplete="off"></label>
+            <label>Email<input name="email" type="email" required maxlength="254" autocomplete="off"></label>
+            <label>Date Of Birth<input name="birth" type="date" max="${profileDateKey(new Date())}"></label>
+            <button class="primary-button" type="submit" disabled>Update Profile</button>
+        </form>
+        <p id="account-feedback" class="account-feedback" role="status"></p>
+        ${accountNavigation()}
+    </main>`;
+    const user = await loadAccount(route);
+    if (!user) return;
+    const form = document.getElementById("edit-profile-form") as HTMLFormElement;
+    const submit = form.querySelector("button") as HTMLButtonElement;
+    for (const key of ["name", "phone", "email", "birth"] as const) {
+        (form.elements.namedItem(key) as HTMLInputElement).value = user[key];
+    }
+    accountText("edit-avatar", user.name.trim().charAt(0).toUpperCase());
+    submit.disabled = false;
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        submit.disabled = true;
+        accountText("account-feedback", "Saving...");
+        const data = Object.fromEntries(new FormData(form));
+        try {
+            const saved: DemoAccount = await apiRequest("/api/me", "PATCH", data);
+            if (!form.isConnected) return;
+            for (const key of ["name", "phone", "email", "birth"] as const) {
+                (form.elements.namedItem(key) as HTMLInputElement).value = saved[key];
+            }
+            accountText("edit-avatar", saved.name.trim().charAt(0).toUpperCase());
+            accountText("account-feedback", "Profile updated successfully.");
+        } catch (error) {
+            if (form.isConnected) accountText("account-feedback", error instanceof Error ? error.message : "Unable to save profile.");
+        } finally {
+            submit.disabled = false;
+        }
+    });
+}
+
+async function renderSettingsScreen(): Promise<void> {
+    if (!root) return;
+    root.innerHTML = `<main class="home-screen account-screen">
+        ${accountHeader("Settings")}
+        <section class="account-menu">
+            ${accountMenuItem("Notification Setting", "bell", "#notification-settings")}
+            ${accountMenuItem("Password Manager", "shield", "#password-manager")}
+            ${accountMenuItem("Delete Account", "user", "#delete-account")}
+        </section>
+        <p id="account-feedback" class="account-feedback" role="status"></p>${accountNavigation()}
+    </main>`;
+    await loadAccount("#settings");
+}
+
+async function renderNotificationSettings(): Promise<void> {
+    if (!root) return;
+    root.innerHTML = `<main class="home-screen account-screen">
+        ${accountHeader("Notification Setting", "#settings")}
+        <section class="account-copy"><label class="account-switch-row">General Notification<input id="notification-enabled" type="checkbox" role="switch" disabled></label>
+            <p>Turn new in-app booking and chat notifications on or off. Existing notifications remain in your history.</p>
+            <p>Sound, calls, vibration and promotional notifications are not supported in this demo.</p>
+        </section><p id="account-feedback" class="account-feedback" role="status"></p>${accountNavigation()}
+    </main>`;
+    const user = await loadAccount("#notification-settings");
+    if (!user) return;
+    const toggle = document.getElementById("notification-enabled") as HTMLInputElement;
+    toggle.checked = Boolean(user.notifications);
+    toggle.disabled = false;
+    toggle.addEventListener("change", async () => {
+        const desired = toggle.checked;
+        toggle.disabled = true;
+        try {
+            await apiRequest("/api/settings/notifications", "PATCH", { enabled: desired });
+            if (toggle.isConnected) accountText("account-feedback", "Preference saved.");
+        } catch (error) {
+            toggle.checked = !desired;
+            if (toggle.isConnected) accountText("account-feedback", error instanceof Error ? error.message : "Unable to save.");
+        } finally { toggle.disabled = false; }
+    });
+}
+
+async function renderPasswordManager(): Promise<void> {
+    if (!root) return;
+    root.innerHTML = `<main class="home-screen account-screen">
+        ${accountHeader("Password Manager", "#settings")}
+        <form id="password-change-form" class="account-form">
+            <label>Current Password<input name="current_password" type="password" required maxlength="128" autocomplete="current-password"></label>
+            <label>New Password<input name="new_password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+            <label>Confirm New Password<input name="confirmation" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+            <button class="primary-button" type="submit" disabled>Change Password</button>
+        </form><p id="account-feedback" class="account-feedback" role="status"></p>${accountNavigation()}
+    </main>`;
+    if (!await loadAccount("#password-manager")) return;
+    const form = document.getElementById("password-change-form") as HTMLFormElement;
+    const submit = form.querySelector("button") as HTMLButtonElement;
+    submit.disabled = false;
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const data = Object.fromEntries(new FormData(form));
+        if (data.new_password !== data.confirmation) {
+            accountText("account-feedback", "Passwords do not match."); return;
+        }
+        submit.disabled = true;
+        try {
+            await apiRequest("/api/settings/password", "POST", { current_password: data.current_password, new_password: data.new_password });
+            form.reset();
+            if (form.isConnected) accountText("account-feedback", "Password updated. Other sessions have been signed out.");
+        } catch (error) {
+            if (form.isConnected) accountText("account-feedback", error instanceof Error ? error.message : "Unable to update password.");
+        } finally { submit.disabled = false; }
+    });
+}
+
+async function renderDeleteAccount(): Promise<void> {
+    if (!root) return;
+    root.innerHTML = `<main class="home-screen account-screen">
+        ${accountHeader("Delete Account", "#settings")}
+        <p class="account-copy">Permanently remove this demo account, including its bookings, favorites, messages and reviews. This cannot be undone.</p>
+        <form id="delete-account-form" class="account-form">
+            <label>Current Password<input name="password" type="password" required maxlength="128" autocomplete="current-password"></label>
+            <label>Type DELETE to confirm<input name="confirmation" required autocomplete="off" pattern="DELETE"></label>
+            <button class="primary-button" type="submit" disabled>Delete Demo Account</button>
+        </form><p id="account-feedback" class="account-feedback" role="status"></p>${accountNavigation()}
+    </main>`;
+    if (!await loadAccount("#delete-account")) return;
+    const form = document.getElementById("delete-account-form") as HTMLFormElement;
+    const submit = form.querySelector("button") as HTMLButtonElement;
+    submit.disabled = false;
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        submit.disabled = true;
+        try {
+            await apiRequest("/api/settings/delete-account", "POST", Object.fromEntries(new FormData(form)));
+            window.location.hash = "welcome";
+        } catch (error) {
+            if (form.isConnected) accountText("account-feedback", error instanceof Error ? error.message : "Unable to delete account.");
+        } finally { submit.disabled = false; }
+    });
+}
+
+interface DemoPaymentItem {
+    id: string;
+    doctor_id: string;
+    doctor_name: string;
+    appointment_date: string;
+    appointment_time: string;
+    status: string;
+    price: number;
+    paid: boolean;
+    payment_id: string | null;
+}
+
+async function renderPaymentScreen(id = ""): Promise<void> {
+    if (!root) return;
+    const route = window.location.hash;
+    root.innerHTML = `<main class="home-screen account-screen payment-screen">
+        ${accountHeader(id ? "Payment" : "Payment Method", id ? "#appointments" : "#account")}
+        <p class="booking-demo">Simulation only · No real money, cards or bank details.</p>
+        <section id="payment-content" class="account-copy">Loading...</section>
+        <p id="account-feedback" class="account-feedback" role="status"></p>${accountNavigation()}
+    </main>`;
+    if (!await loadAccount(route)) return;
+    const content = document.getElementById("payment-content")!;
+    try {
+        const items: DemoPaymentItem[] = await apiRequest("/api/demo-payments");
+        if (!content.isConnected) return;
+        content.replaceChildren();
+        if (!id) {
+            const title = document.createElement("h2");
+            title.textContent = "Demo appointments"; content.append(title);
+            if (!items.length) content.append("No appointments available for demo payment.");
+            for (const item of items) {
+                const link = document.createElement("a");
+                link.className = "payment-list-item";
+                link.href = `#payment/${encodeURIComponent(item.id)}`;
+                const name = document.createElement("strong");
+                name.textContent = item.doctor_name;
+                const text = document.createElement("span");
+                text.textContent = `${item.appointment_date} · ${item.appointment_time} · $${item.price}.00 demo · ${item.paid ? "Paid (demo)" : item.status}`;
+                link.append(name, text); content.append(link);
+            }
+            return;
+        }
+        const item = items.find((entry) => entry.id === id);
+        if (!item) { content.textContent = "Appointment not found or unavailable."; return; }
+        const doctor = getDoctorById(item.doctor_id);
+        content.innerHTML = `<div class="payment-total"><span>Demo total</span><strong>$${item.price}.00</strong><small>Not a real charge</small></div>
+            <section class="payment-summary">${doctor ? `<img src="/assets/${doctor.avatar}" alt="Fictional doctor avatar">` : ""}<div><strong id="payment-doctor"></strong><p id="payment-date"></p></div></section>
+            <div class="payment-method"><span class="account-menu-icon">${homeIcon("wallet")}</span><div><strong>Demo payment method</strong><p>No card or bank account required.</p></div></div>
+            <p id="payment-state"></p><button class="primary-button payment-pay" id="demo-pay-button" type="button">Simulate Payment</button>`;
+        accountText("payment-doctor", item.doctor_name);
+        accountText("payment-date", `${item.appointment_date} · ${item.appointment_time}`);
+        const button = document.getElementById("demo-pay-button") as HTMLButtonElement;
+        function showPaid(): void {
+            accountText("payment-state", "✓ Demo payment successful. No money was charged.");
+            button.hidden = true;
+        }
+        if (item.paid) { showPaid(); return; }
+        if (item.status !== "upcoming") { button.hidden = true; accountText("payment-state", "Only upcoming demo appointments can be paid."); return; }
+        button.addEventListener("click", async () => {
+            button.disabled = true;
+            try {
+                await apiRequest(`/api/demo-payments/${encodeURIComponent(id)}`, "POST");
+                if (button.isConnected) showPaid();
+            } catch (error) {
+                if (button.isConnected) accountText("account-feedback", error instanceof Error ? error.message : "Demo payment failed.");
+                button.disabled = false;
+            }
+        });
+    } catch (error) {
+        if (content.isConnected) content.textContent = error instanceof Error ? error.message : "Unable to load demo payments.";
+    }
+}
+
+interface HelpEntry {
+    category: string;
+    question: string;
+    answer: string;
+}
+
+const helpEntries: HelpEntry[] = [
+    { category: "General", question: "What is medical-app?", answer: "An educational student project demonstrating an appointment and account interface. All doctors and services are fictional." },
+    { category: "General", question: "How do I edit my profile?", answer: "Open My Profile, select Profile, edit your fictional details and select Update Profile." },
+    { category: "General", question: "How do I change my password?", answer: "Open Settings and Password Manager. Enter the current demo password and a new password. Other sessions are signed out." },
+    { category: "Services", question: "How do I book an appointment?", answer: "Choose a doctor, open Schedule, pick a date and free time, and confirm with fictional patient details." },
+    { category: "Services", question: "Can I cancel an appointment?", answer: "Open All Appointments, select an upcoming booking, open Details, and confirm Cancel Appointment." },
+    { category: "Services", question: "Are payments real?", answer: "No. Demo payments only save a simulated receipt. No money is charged and no card or bank details are requested." },
+    { category: "Services", question: "Can I contact a real doctor?", answer: "No. All chat replies are automated demonstration messages. Contact a qualified healthcare professional for real medical concerns." },
+    { category: "General", question: "How do I delete my demo account?", answer: "Open Settings and Delete Account. Confirm your current password and type DELETE. The demo account and its linked records are removed." },
+];
+
+async function renderHelpScreen(): Promise<void> {
+    if (!root) return;
+    root.innerHTML = `<main class="home-screen account-screen help-screen">
+        <header class="help-banner">${accountHeader("Help Center")}<p>How Can We Help You?</p><label class="help-search">${homeIcon("search")}<input id="help-search" type="search" placeholder="Search FAQ" aria-label="Search help"></label></header>
+        <div class="help-tabs" aria-label="Help section"><button type="button" data-help-tab="faq" class="active" aria-pressed="true">FAQ</button><button type="button" data-help-tab="contact" aria-pressed="false">Contact Us</button></div>
+        <div id="help-categories" class="help-tabs help-categories"><button type="button" data-help-category="All" class="active" aria-pressed="true">Popular Topic</button><button type="button" data-help-category="General" aria-pressed="false">General</button><button type="button" data-help-category="Services" aria-pressed="false">Services</button></div>
+        <section id="help-results" class="help-results" aria-live="polite"></section>
+        <p id="account-feedback" class="account-feedback" role="status"></p>${accountNavigation()}
+    </main>`;
+    if (!await loadAccount("#help")) return;
+    const search = document.getElementById("help-search") as HTMLInputElement;
+    const results = document.getElementById("help-results")!;
+    const categories = document.getElementById("help-categories")!;
+    let tab = "faq";
+    let category = "All";
+    function draw(): void {
+        results.replaceChildren();
+        categories.hidden = tab !== "faq";
+        search.disabled = tab !== "faq";
+        if (tab === "contact") {
+            const heading = document.createElement("h2"); heading.textContent = "Demo support";
+            const info = document.createElement("p"); info.textContent = "This student project has no live customer service, social media accounts or clinic hotline. For project questions, contact the project team through your course.";
+            results.append(heading, info); return;
+        }
+        const query = search.value.trim().toLowerCase();
+        const filtered = helpEntries.filter((entry) => (category === "All" || entry.category === category) && `${entry.question} ${entry.answer}`.toLowerCase().includes(query));
+        if (!filtered.length) { results.textContent = "No matching questions."; return; }
+        for (const entry of filtered) {
+            const detail = document.createElement("details");
+            const question = document.createElement("summary"); question.textContent = entry.question;
+            const answer = document.createElement("p"); answer.textContent = entry.answer;
+            detail.append(question, answer); results.append(detail);
+        }
+    }
+    function select(button: HTMLButtonElement, selector: string): void {
+        document.querySelectorAll<HTMLButtonElement>(selector).forEach((item) => {
+            item.classList.toggle("active", item === button);
+            item.setAttribute("aria-pressed", String(item === button));
+        });
+    }
+    document.querySelectorAll<HTMLButtonElement>("[data-help-tab]").forEach((button) => button.addEventListener("click", () => {
+        tab = button.dataset.helpTab || "faq"; select(button, "[data-help-tab]"); draw();
+    }));
+    document.querySelectorAll<HTMLButtonElement>("[data-help-category]").forEach((button) => button.addEventListener("click", () => {
+        category = button.dataset.helpCategory || "All"; select(button, "[data-help-category]"); draw();
+    }));
+    search.addEventListener("input", draw);
+    draw();
+}
+
 function renderCurrentScreen(): void {
     window.clearTimeout(splashTimer);
 
     const hash = window.location.hash;
+    if (hash.startsWith("#payment/")) {
+        void renderPaymentScreen(hash.slice("#payment/".length));
+        return;
+    }
     if (hash.startsWith("#message/")) {
         void renderChatScreen(hash.slice("#message/".length));
         return;
@@ -2193,6 +2556,30 @@ function renderCurrentScreen(): void {
     }
 
     switch (hash) {
+        case "#delete-account":
+            void renderDeleteAccount();
+            break;
+        case "#password-manager":
+            void renderPasswordManager();
+            break;
+        case "#notification-settings":
+            void renderNotificationSettings();
+            break;
+        case "#edit-profile":
+            void renderEditProfileScreen();
+            break;
+        case "#settings":
+            void renderSettingsScreen();
+            break;
+        case "#payment":
+            void renderPaymentScreen();
+            break;
+        case "#help":
+            void renderHelpScreen();
+            break;
+        case "#privacy":
+            void renderPrivacyScreen();
+            break;
         case "#notifications":
             void renderNotificationsScreen();
             break;
