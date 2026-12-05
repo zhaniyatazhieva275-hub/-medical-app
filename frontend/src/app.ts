@@ -581,7 +581,7 @@ async function renderHomeScreen(): Promise<void> {
     const search = document.getElementById("home-search") as HTMLInputElement;
     search.addEventListener("input", () => renderHomeDoctors(search.value));
     document.getElementById("home-doctor-shortcut")?.addEventListener("click", () => {
-        search.focus();
+        window.location.hash = "doctors";
     });
     document.getElementById("home-nav-home")?.addEventListener("click", () => {
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -589,6 +589,202 @@ async function renderHomeScreen(): Promise<void> {
     document.querySelectorAll<HTMLButtonElement>("[data-home-feature]").forEach((button) => {
         button.addEventListener("click", () => homeFeatureMessage(button.dataset.homeFeature || ""));
     });
+}
+
+// Doctors catalog: all filters operate on the shared demo doctor profiles.
+type DoctorSort = "name" | "rating";
+type DoctorGender = "All" | "Male" | "Female";
+
+interface DoctorFilters {
+    query: string;
+    gender: DoctorGender;
+    sort: DoctorSort;
+}
+
+function filterDoctors(filters: DoctorFilters): HomeDoctor[] {
+    const query = filters.query.trim().toLowerCase();
+
+    return homeDoctors.filter((doctor) => {
+        const searchable = `${doctor.name} ${doctor.specialty}`.toLowerCase();
+        const matchesGender = filters.gender === "All" || doctor.gender === filters.gender;
+        return matchesGender && searchable.includes(query);
+    }).sort((first, second) => {
+        if (filters.sort === "rating") {
+            const difference = Number(second.rating) - Number(first.rating);
+            if (difference !== 0) {
+                return difference;
+            }
+        }
+        return first.name.localeCompare(second.name);
+    });
+}
+
+function renderDoctorResults(filters: DoctorFilters): void {
+    const list = document.getElementById("doctor-results");
+    const count = document.getElementById("doctor-count");
+    if (!list || !count) {
+        return;
+    }
+
+    const doctors = filterDoctors(filters);
+    count.textContent = `${doctors.length} ${doctors.length === 1 ? "doctor" : "doctors"}`;
+
+    if (doctors.length === 0) {
+        list.innerHTML = `
+            <div class="doctor-empty">
+                <strong>No doctors found</strong>
+                <p>Try another name, specialty or filter.</p>
+            </div>
+        `;
+        return;
+    }
+
+    list.innerHTML = doctors.map((doctor) => `
+        <article class="catalog-card">
+            <div class="catalog-card-top">
+                <img class="catalog-portrait" src="/assets/${doctor.avatar}"
+                    alt="Illustrated avatar of ${doctor.name}">
+                <div class="catalog-card-info">
+                    <h2>${doctor.name}</h2>
+                    <p>${doctor.specialty}</p>
+                    <div class="catalog-meta">
+                        <span>★ ${doctor.rating}</span>
+                        <span>${doctor.gender}</span>
+                    </div>
+                </div>
+            </div>
+            <details class="catalog-details">
+                <summary>Info</summary>
+                <p>${doctor.name} is an illustrative profile in ${doctor.specialty}.
+                    This is a fictional doctor and the displayed rating is for demonstration.</p>
+            </details>
+        </article>
+    `).join("");
+}
+
+async function renderDoctorsScreen(): Promise<void> {
+    if (!root) {
+        return;
+    }
+
+    root.innerHTML = `
+        <main class="home-screen doctors-screen" aria-labelledby="doctors-title">
+            <header class="catalog-header">
+                <a href="#home" class="back-link" aria-label="Back to Home">‹</a>
+                <h1 id="doctors-title">Doctors</h1>
+                <span class="catalog-header-icon">${homeIcon("doctor")}</span>
+            </header>
+            <p class="catalog-loading" role="status">Loading doctors...</p>
+        </main>
+    `;
+
+    try {
+        await apiRequest("/api/me");
+    } catch (error) {
+        if (window.location.hash === "#doctors") {
+            window.location.hash = "login";
+        }
+        return;
+    }
+
+    if (window.location.hash !== "#doctors") {
+        return;
+    }
+
+    root.innerHTML = `
+        <main class="home-screen doctors-screen" aria-labelledby="doctors-title">
+            <header class="catalog-header">
+                <a href="#home" class="back-link" aria-label="Back to Home">‹</a>
+                <h1 id="doctors-title">Doctors</h1>
+                <span class="catalog-header-icon">${homeIcon("doctor")}</span>
+            </header>
+            <section class="catalog-controls" aria-label="Doctor filters">
+                <label class="home-search catalog-search" for="doctor-search">
+                    ${homeIcon("search")}
+                    <input id="doctor-search" type="search" placeholder="Search doctors"
+                        aria-label="Search by doctor or specialty">
+                </label>
+                <div class="catalog-filter-row" aria-label="Sort by">
+                    <span>Sort by</span>
+                    <button type="button" data-sort="name" aria-pressed="true">A–Z</button>
+                    <button type="button" data-sort="rating" aria-pressed="false">★ Rating</button>
+                </div>
+                <div class="catalog-filter-row" aria-label="Filter by gender">
+                    <span>Gender</span>
+                    <button type="button" data-gender="All" aria-pressed="true">All</button>
+                    <button type="button" data-gender="Female" aria-pressed="false">Female</button>
+                    <button type="button" data-gender="Male" aria-pressed="false">Male</button>
+                </div>
+                <div class="catalog-count-row">
+                    <span id="doctor-count" role="status" aria-live="polite"></span>
+                    <button type="button" class="text-button" id="doctor-reset">Clear filters</button>
+                </div>
+            </section>
+            <section id="doctor-results" class="catalog-results" aria-label="Doctor list"></section>
+            <p class="catalog-notice">Illustrative profiles and ratings. Educational demo, not a medical service.</p>
+            <p id="home-status" class="home-status" role="status"></p>
+            <nav class="home-nav" aria-label="Main navigation">
+                <a href="#home">${homeIcon("home")}<span>Home</span></a>
+                <button type="button" data-catalog-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#account">${homeIcon("user")}<span>Profile</span></a>
+                <button type="button" data-catalog-feature="Appointment booking will be added later.">${homeIcon("calendar")}<span>Schedule</span></button>
+            </nav>
+        </main>
+    `;
+
+    const filters: DoctorFilters = {
+        query: "",
+        gender: "All",
+        sort: "name",
+    };
+    const search = document.getElementById("doctor-search") as HTMLInputElement;
+    const sortButtons = document.querySelectorAll<HTMLButtonElement>("[data-sort]");
+    const genderButtons = document.querySelectorAll<HTMLButtonElement>("[data-gender]");
+
+    function updateResults(): void {
+        sortButtons.forEach((button) => {
+            button.setAttribute("aria-pressed", String(button.dataset.sort === filters.sort));
+        });
+        genderButtons.forEach((button) => {
+            button.setAttribute("aria-pressed", String(button.dataset.gender === filters.gender));
+        });
+        renderDoctorResults(filters);
+    }
+
+    search.addEventListener("input", () => {
+        filters.query = search.value;
+        updateResults();
+    });
+
+    sortButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+            filters.sort = button.dataset.sort as DoctorSort;
+            updateResults();
+        });
+    });
+
+    genderButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+            filters.gender = button.dataset.gender as DoctorGender;
+            updateResults();
+        });
+    });
+
+    document.getElementById("doctor-reset")?.addEventListener("click", () => {
+        filters.query = "";
+        filters.gender = "All";
+        filters.sort = "name";
+        search.value = "";
+        updateResults();
+    });
+
+    document.querySelectorAll<HTMLButtonElement>("[data-catalog-feature]").forEach((button) => {
+        button.addEventListener("click", () => {
+            homeFeatureMessage(button.dataset.catalogFeature || "");
+        });
+    });
+
+    updateResults();
 }
 
 function renderCurrentScreen(): void {
@@ -603,6 +799,9 @@ function renderCurrentScreen(): void {
             break;
         case "#home":
             void renderHomeScreen();
+            break;
+        case "#doctors":
+            void renderDoctorsScreen();
             break;
         case "#account":
             void renderAccountScreen();
