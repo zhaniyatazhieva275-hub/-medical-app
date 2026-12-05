@@ -1502,6 +1502,7 @@ async function renderAppointmentDetails(id: string): Promise<void> {
                         <button id="confirm-cancel" class="primary-button" type="button">Yes, Cancel</button>
                     </div>
                 ` : ""}
+                ${appointment.status === "completed" ? `<a class="secondary-button" href="#review/${encodeURIComponent(id)}">Add / View Review</a>` : ""}
                 <a class="primary-button" href="#appointments">All Appointments</a>
             </section>
             <nav class="home-nav" aria-label="Main navigation">
@@ -1622,6 +1623,7 @@ function renderAppointmentHistory(items: SavedAppointment[], status: HistoryStat
             <div class="history-card-actions">
                 <a class="primary-button history-details">Details</a>
                 ${status !== "upcoming" ? '<a class="secondary-button history-rebook">Re-Book</a>' : ""}
+                ${status === "completed" ? '<a class="primary-button history-review">Review</a>' : ""}
             </div>
         `;
         card.querySelector("h2")!.textContent = item.doctor_name;
@@ -1633,6 +1635,10 @@ function renderAppointmentHistory(items: SavedAppointment[], status: HistoryStat
         const rebook = card.querySelector<HTMLAnchorElement>(".history-rebook");
         if (rebook) {
             rebook.href = `#schedule/${encodeURIComponent(item.doctor_id)}`;
+        }
+        const review = card.querySelector<HTMLAnchorElement>(".history-review");
+        if (review) {
+            review.href = `#review/${encodeURIComponent(item.id)}`;
         }
         list.append(card);
     }
@@ -1711,13 +1717,182 @@ async function renderAppointmentsScreen(): Promise<void> {
             feedback.textContent = "Messaging will be available later.";
         }
     });
-    renderAppointmentHistory(items, "upcoming");
+    const initialStatus: HistoryStatus = route === "#appointments/completed" ? "completed" : "upcoming";
+    tabs.forEach((tab) => {
+        tab.setAttribute("aria-pressed", String(tab.dataset.historyStatus === initialStatus));
+    });
+    renderAppointmentHistory(items, initialStatus);
+}
+
+interface SavedReview {
+    rating: number;
+    comment: string;
+    created_at: number;
+}
+
+async function renderReviewScreen(id: string): Promise<void> {
+    if (!root) {
+        return;
+    }
+    const route = window.location.hash;
+    const endpoint = `/api/appointments/${encodeURIComponent(id)}`;
+    root.innerHTML = `
+        <main class="home-screen review-screen">
+            <header class="catalog-header">
+                <a class="back-link" href="#appointments/completed" aria-label="Back to completed appointments">‹</a>
+                <h1>Review</h1>
+                <span></span>
+            </header>
+            <p id="review-loading" class="catalog-loading">Loading review...</p>
+        </main>
+    `;
+    try {
+        await apiRequest("/api/me");
+    } catch {
+        if (window.location.hash === route) {
+            window.location.hash = "login";
+        }
+        return;
+    }
+    let appointment: AppointmentDetails;
+    let saved: SavedReview | null;
+    try {
+        appointment = await apiRequest(endpoint);
+        saved = await apiRequest(`${endpoint}/review`);
+    } catch (error) {
+        if (window.location.hash === route) {
+            const loading = document.getElementById("review-loading");
+            if (loading) {
+                loading.textContent = error instanceof Error ? error.message : "Review unavailable.";
+            }
+        }
+        return;
+    }
+    if (window.location.hash !== route) {
+        return;
+    }
+    const doctor = getDoctorById(appointment.doctor_id);
+    root.innerHTML = `
+        <main class="home-screen review-screen" aria-labelledby="review-title">
+            <header class="catalog-header">
+                <a class="back-link" href="#appointments/completed" aria-label="Back to completed appointments">‹</a>
+                <h1 id="review-title">Review</h1>
+                <span></span>
+            </header>
+            <p class="booking-demo">Educational demo · Rate the fictional appointment experience. Do not include personal or medical information.</p>
+            <section class="review-doctor">
+                ${doctor ? `<img src="/assets/${doctor.avatar}" alt="Doctor avatar">` : ""}
+                <h2 id="review-doctor-name"></h2>
+                <p id="review-specialty"></p>
+                <p class="review-date" id="review-date"></p>
+            </section>
+            <form id="review-form" class="review-form">
+                <fieldset class="review-stars">
+                    <legend>Your rating</legend>
+                    <div class="review-star-row">
+                        ${[1, 2, 3, 4, 5].map((value) => `
+                            <button type="button" class="review-star" data-rating="${value}" aria-label="${value} out of 5 stars" aria-pressed="false">☆</button>
+                        `).join("")}
+                    </div>
+                    <p id="review-rating-label" class="review-rating-label" aria-live="polite">Select a rating</p>
+                </fieldset>
+                <label for="review-comment">Your comment (optional)</label>
+                <textarea id="review-comment" rows="6" maxlength="500" placeholder="Enter your comment here..."></textarea>
+                <p class="review-count" id="review-count">0 / 500</p>
+                <p class="home-status" id="review-feedback" role="status"></p>
+                <button class="primary-button" type="submit" id="review-submit" disabled>Add Review</button>
+                <a class="secondary-button review-back" href="#appointments/completed">Back to appointments</a>
+            </form>
+            <nav class="home-nav" aria-label="Main navigation">
+                <a href="#home">${homeIcon("home")}<span>Home</span></a>
+                <button type="button" id="review-messages">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#account">${homeIcon("user")}<span>Profile</span></a>
+                <a class="active" href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
+            </nav>
+        </main>
+    `;
+    document.getElementById("review-doctor-name")!.textContent = appointment.doctor_name;
+    document.getElementById("review-specialty")!.textContent = appointment.specialty;
+    document.getElementById("review-date")!.textContent = historyDateLabel(appointment.appointment_date);
+    const form = document.getElementById("review-form") as HTMLFormElement;
+    const comment = document.getElementById("review-comment") as HTMLTextAreaElement;
+    const submit = document.getElementById("review-submit") as HTMLButtonElement;
+    const feedback = document.getElementById("review-feedback")!;
+    const ratingLabel = document.getElementById("review-rating-label")!;
+    const count = document.getElementById("review-count")!;
+    const stars = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-rating]"));
+    let rating = saved?.rating ?? 0;
+    let locked = saved !== null;
+    function refreshRating(): void {
+        for (const star of stars) {
+            const value = Number(star.dataset.rating);
+            star.textContent = value <= rating ? "★" : "☆";
+            star.setAttribute("aria-pressed", String(value === rating));
+            star.disabled = locked;
+        }
+        ratingLabel.textContent = rating ? `${rating} / 5 stars` : "Select a rating";
+        submit.disabled = locked || rating === 0;
+        submit.textContent = locked ? "Review saved" : "Add Review";
+        comment.readOnly = locked;
+        count.textContent = `${comment.value.length} / 500`;
+    }
+    if (saved) {
+        comment.value = saved.comment;
+        feedback.textContent = "You have already reviewed this demo appointment.";
+    }
+    for (const star of stars) {
+        star.addEventListener("click", () => {
+            if (!locked) {
+                rating = Number(star.dataset.rating);
+                refreshRating();
+            }
+        });
+    }
+    comment.addEventListener("input", () => {
+        count.textContent = `${comment.value.length} / 500`;
+    });
+    document.getElementById("review-messages")?.addEventListener("click", () => {
+        feedback.textContent = "Messaging will be available later.";
+    });
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (locked || !rating || submit.disabled) {
+            return;
+        }
+        submit.disabled = true;
+        try {
+            const result: SavedReview = await apiRequest(`${endpoint}/review`, "POST", {
+                rating,
+                comment: comment.value.trim(),
+            });
+            if (window.location.hash !== route) {
+                return;
+            }
+            rating = result.rating;
+            comment.value = result.comment;
+            locked = true;
+            feedback.textContent = "Your demo review has been saved.";
+        } catch (error) {
+            if (window.location.hash === route) {
+                feedback.textContent = error instanceof Error ? error.message : "Unable to save review.";
+            }
+        } finally {
+            if (window.location.hash === route) {
+                refreshRating();
+            }
+        }
+    });
+    refreshRating();
 }
 
 function renderCurrentScreen(): void {
     window.clearTimeout(splashTimer);
 
     const hash = window.location.hash;
+    if (hash.startsWith("#review/")) {
+        void renderReviewScreen(hash.slice("#review/".length));
+        return;
+    }
     if (hash.startsWith("#appointment/")) {
         void renderAppointmentDetails(hash.slice("#appointment/".length));
         return;
@@ -1735,6 +1910,7 @@ function renderCurrentScreen(): void {
     }
 
     switch (hash) {
+        case "#appointments/completed":
         case "#appointments":
             void renderAppointmentsScreen();
             break;

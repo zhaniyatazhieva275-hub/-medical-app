@@ -75,3 +75,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS appointments_active_slot_unique
 
 CREATE INDEX IF NOT EXISTS appointments_user_index
     ON appointments(user_id, appointment_date);
+
+CREATE TABLE IF NOT EXISTS reviews (
+    appointment_id TEXT PRIMARY KEY REFERENCES appointments(id) ON DELETE CASCADE,
+    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment TEXT NOT NULL DEFAULT '' CHECK (length(comment) <= 500),
+    created_at BIGINT NOT NULL
+);

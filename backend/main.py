@@ -417,6 +417,52 @@ def cancel_appointment(appointment_id: str, user=Depends(current_user)):
     return dict(result)
 
 
+class ReviewCreate(BaseModel):
+    rating: int = Field(strict=True, ge=1, le=5)
+    comment: str = Field(default='', max_length=500)
+
+
+def require_review_appointment(connection, appointment_id: str, user_id: str):
+    refresh_demo_appointment_status(connection, user_id)
+    appointment = connection.execute(
+        'SELECT status FROM appointments WHERE id = ? AND user_id = ?',
+        (appointment_id, user_id),
+    ).fetchone()
+    if appointment is None:
+        raise HTTPException(404, 'Appointment not found.')
+    if appointment['status'] != 'completed':
+        raise HTTPException(409, 'Only completed demo appointments can be reviewed.')
+
+
+@app.get('/api/appointments/{appointment_id}/review')
+def get_review(appointment_id: str, user=Depends(current_user)):
+    with db() as connection:
+        require_review_appointment(connection, appointment_id, user['id'])
+        review = connection.execute(
+            'SELECT rating, comment, created_at FROM reviews WHERE appointment_id = ?',
+            (appointment_id,),
+        ).fetchone()
+    return dict(review) if review is not None else None
+
+
+@app.post('/api/appointments/{appointment_id}/review', status_code=201)
+def create_review(appointment_id: str, body: ReviewCreate, user=Depends(current_user)):
+    with db() as connection:
+        require_review_appointment(connection, appointment_id, user['id'])
+        result = connection.execute(
+            """
+            INSERT INTO reviews (appointment_id, rating, comment, created_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT (appointment_id) DO NOTHING
+            RETURNING rating, comment, created_at
+            """,
+            (appointment_id, body.rating, body.comment.strip(), int(time.time())),
+        ).fetchone()
+        if result is None:
+            raise HTTPException(409, 'A review has already been saved for this appointment.')
+    return dict(result)
+
+
 app.mount(
     '/',
     StaticFiles(directory=ROOT / 'frontend' / 'dist', html=True),
