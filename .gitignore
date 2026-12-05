@@ -5,3 +5,6 @@ __pycache__/
 *.db
 node_modules/
 .pytest_cache/
+
+# Vite build artifacts
+frontend/dist/

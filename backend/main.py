@@ -9,7 +9,7 @@ from datetime import date, datetime, time as clock_time, timedelta
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .database import DEMO, ROOT, db, init_db
@@ -26,6 +26,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title='medical-app API', lifespan=lifespan)
+# Only local Expo web development origins. Native Expo is not subject to CORS.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r'http://(localhost|127\.0\.0\.1):[0-9]+',
+    allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'OPTIONS'],
+    allow_headers=['Authorization', 'Content-Type', 'X-Medical-Client'],
+)
+
 
 
 class Register(BaseModel):
@@ -89,10 +97,25 @@ def create_session(connection, response: Response, user_id: str):
         samesite='strict',
         max_age=SESSION_SECONDS,
     )
+    return token
+
+
+def session_token(request: Request) -> str:
+    authorization = request.headers.get('authorization', '')
+    if authorization:
+        scheme, _, token = authorization.partition(' ')
+        return token.strip() if scheme.lower() == 'bearer' else ''
+    return request.cookies.get(COOKIE_NAME, '')
+
+
+def session_result(request: Request, token: str):
+    if request.headers.get('x-medical-client') == 'expo':
+        return {'ok': True, 'token': token}
+    return {'ok': True}
 
 
 def current_user(request: Request):
-    token = request.cookies.get(COOKIE_NAME, '')
+    token = session_token(request)
     with db() as connection:
         user = connection.execute(
             '''
@@ -116,7 +139,7 @@ def health():
 
 
 @app.post('/api/register', status_code=201)
-def register(body: Register, response: Response):
+def register(body: Register, response: Response, request: Request):
     name = body.name.strip()
     email = body.email.strip().lower()
     phone = normalize_phone(body.phone)
@@ -144,12 +167,12 @@ def register(body: Register, response: Response):
         ).fetchone()
         if result is None:
             raise HTTPException(409, 'An account with this email or phone already exists.')
-        create_session(connection, response, user_id)
-    return {'ok': True}
+        token = create_session(connection, response, user_id)
+    return session_result(request, token)
 
 
 @app.post('/api/login')
-def login(body: Login, response: Response):
+def login(body: Login, response: Response, request: Request):
     identifier = body.identifier.strip()
     if '@' in identifier:
         sql = 'SELECT id, password_hash FROM users WHERE email = ?'
@@ -162,8 +185,8 @@ def login(body: Login, response: Response):
         user = connection.execute(sql, (value,)).fetchone()
         if user is None or not verify_password(body.password, user['password_hash']):
             raise HTTPException(401, 'Incorrect login or password.')
-        create_session(connection, response, user['id'])
-    return {'ok': True}
+        token = create_session(connection, response, user['id'])
+    return session_result(request, token)
 
 
 @app.get('/api/me')
@@ -173,7 +196,7 @@ def me(user=Depends(current_user)):
 
 @app.post('/api/logout')
 def logout(request: Request, response: Response):
-    token = request.cookies.get(COOKIE_NAME, '')
+    token = session_token(request)
     with db() as connection:
         connection.execute('DELETE FROM sessions WHERE token_hash = ?', (digest(token),))
     response.delete_cookie(COOKIE_NAME, httponly=True, samesite='strict')
@@ -669,7 +692,7 @@ def change_password(body: PasswordChange, request: Request, user=Depends(current
             raise HTTPException(409, 'Password changed. Try again.')
         connection.execute(
             'DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?',
-            (user['id'], digest(request.cookies.get(COOKIE_NAME, ''))),
+            (user['id'], digest(session_token(request))),
         )
     return {'ok': True}
 
@@ -742,8 +765,6 @@ def simulate_payment(appointment_id: str, user=Depends(current_user)):
     return {'id': payment_id, 'amount': amount, 'demo': True}
 
 
-app.mount(
-    '/',
-    StaticFiles(directory=ROOT / 'frontend' / 'dist', html=True),
-    name='frontend',
-)
+@app.get('/', include_in_schema=False)
+def root():
+    return {'name': 'medical-app', 'frontend': 'React Native / Expo', 'docs': '/docs'}

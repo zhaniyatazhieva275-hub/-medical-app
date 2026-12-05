@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "medical-app",
+    "slug": "medical-app",
+    "scheme": "medicalapp",
+    "version": "3.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/logo.png",
+    "plugins": ["expo-router", "expo-secure-store"],
+    "android": {"package": "com.student.medicalapp"},
+    "ios": {"bundleIdentifier": "com.student.medicalapp"},
+    "web": {"bundler": "metro"}
+  }
+}
