@@ -485,8 +485,8 @@ async function renderHomeScreen() {
                     <span>Hi, Welcome Back</span>
                     <h1 id="home-title">Loading...</h1>
                 </div>
-                <button class="home-round" data-home-feature="Notifications are not available yet."
-                    type="button" aria-label="Notifications">${homeIcon("bell")}</button>
+                <button class="home-round notification-bell" id="notification-shortcut"
+                    type="button" aria-label="Notifications">${homeIcon("bell")}<span id="notification-count" hidden></span></button>
                 <button class="home-round" data-home-feature="Settings will be added later."
                     type="button" aria-label="Settings">${homeIcon("settings")}</button>
             </header>
@@ -550,6 +550,10 @@ async function renderHomeScreen() {
         return;
     renderHomeCalendar();
     renderHomeDoctors();
+    document.getElementById("notification-shortcut")?.addEventListener("click", () => {
+        window.location.hash = "notifications";
+    });
+    void updateNotificationCount();
     document.getElementById("home-favorite-shortcut")?.addEventListener("click", () => {
         window.location.hash = "favorites";
     });
@@ -1903,6 +1907,146 @@ async function renderChatScreen(id) {
         }
     });
 }
+async function updateNotificationCount() {
+    try {
+        const feed = await apiRequest("/api/notifications");
+        if (window.location.hash !== "#home")
+            return;
+        const badge = document.getElementById("notification-count");
+        if (badge) {
+            badge.hidden = feed.unread === 0;
+            badge.textContent = feed.unread > 99 ? "99+" : String(feed.unread);
+        }
+    }
+    catch {
+        // The rest of Home remains usable if the notification feed is unavailable.
+    }
+}
+function notificationDay(timestamp) {
+    const day = new Date(timestamp);
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    if (day.toDateString() === today.toDateString())
+        return "Today";
+    if (day.toDateString() === yesterday.toDateString())
+        return "Yesterday";
+    return day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+async function renderNotificationsScreen() {
+    if (!root)
+        return;
+    const route = window.location.hash;
+    root.innerHTML = `
+        <main class="home-screen notification-screen" aria-labelledby="notification-title">
+            <header class="catalog-header">
+                <a class="back-link" href="#home" aria-label="Back to home">‹</a>
+                <h1 id="notification-title">Notification</h1>
+                <span class="notification-news" id="notification-news">News</span>
+            </header>
+            <div class="notification-tools">
+                <p>In-app updates for your demo account.</p>
+                <button id="notification-read-all" type="button" disabled>Mark all</button>
+            </div>
+            <div id="notification-list" class="notification-list" aria-live="polite">Loading notifications...</div>
+            <p id="notification-feedback" class="home-status" role="status"></p>
+            <nav class="home-nav" aria-label="Main navigation">
+                <a href="#home">${homeIcon("home")}<span>Home</span></a>
+                <a href="#messages">${homeIcon("chat")}<span>Messages</span></a>
+                <a href="#account">${homeIcon("user")}<span>Profile</span></a>
+                <a href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
+            </nav>
+        </main>
+    `;
+    const list = document.getElementById("notification-list");
+    const feedback = document.getElementById("notification-feedback");
+    const markAll = document.getElementById("notification-read-all");
+    try {
+        await apiRequest("/api/me");
+    }
+    catch {
+        if (window.location.hash === route)
+            window.location.hash = "login";
+        return;
+    }
+    if (window.location.hash !== route)
+        return;
+    async function loadFeed() {
+        const feed = await apiRequest("/api/notifications");
+        if (window.location.hash !== route)
+            return;
+        list.replaceChildren();
+        const news = document.getElementById("notification-news");
+        if (news)
+            news.textContent = feed.unread ? `News · ${feed.unread}` : "News";
+        markAll.disabled = feed.unread === 0;
+        if (feed.items.length === 0) {
+            list.textContent = "No notifications yet. Your demo bookings and chat updates will appear here.";
+            return;
+        }
+        let previousDay = "";
+        for (const notification of feed.items) {
+            const day = notificationDay(notification.created_at);
+            if (day !== previousDay) {
+                const label = document.createElement("h2");
+                label.className = "notification-day";
+                label.textContent = day;
+                list.append(label);
+                previousDay = day;
+            }
+            const entry = document.createElement("button");
+            entry.type = "button";
+            entry.className = `notification-entry ${notification.is_read ? "" : "unread"}`;
+            const icon = document.createElement("span");
+            icon.className = "notification-icon";
+            icon.innerHTML = homeIcon(notification.kind === "message" ? "chat" : "calendar");
+            const content = document.createElement("span");
+            content.className = "notification-content";
+            const title = document.createElement("strong");
+            title.textContent = notification.title;
+            const body = document.createElement("span");
+            body.textContent = notification.body;
+            const time = document.createElement("small");
+            time.textContent = new Date(notification.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            content.append(title, body, time);
+            entry.append(icon, content);
+            entry.addEventListener("click", async () => {
+                entry.disabled = true;
+                feedback.textContent = "";
+                try {
+                    await apiRequest(`/api/notifications/${encodeURIComponent(notification.id)}/read`, "PATCH");
+                    if (window.location.hash !== route)
+                        return;
+                    const target = encodeURIComponent(notification.target_id);
+                    window.location.hash = notification.kind === "message" ? `message/${target}` : `appointment/${target}`;
+                }
+                catch (error) {
+                    feedback.textContent = error instanceof Error ? error.message : "Unable to open notification.";
+                    entry.disabled = false;
+                }
+            });
+            list.append(entry);
+        }
+    }
+    markAll.addEventListener("click", async () => {
+        markAll.disabled = true;
+        feedback.textContent = "";
+        try {
+            await apiRequest("/api/notifications/read-all", "PATCH");
+            await loadFeed();
+        }
+        catch (error) {
+            feedback.textContent = error instanceof Error ? error.message : "Unable to mark notifications.";
+            markAll.disabled = false;
+        }
+    });
+    try {
+        await loadFeed();
+    }
+    catch (error) {
+        list.textContent = error instanceof Error ? error.message : "Unable to load notifications.";
+    }
+}
 function renderCurrentScreen() {
     window.clearTimeout(splashTimer);
     const hash = window.location.hash;
@@ -1928,6 +2072,9 @@ function renderCurrentScreen() {
         return;
     }
     switch (hash) {
+        case "#notifications":
+            void renderNotificationsScreen();
+            break;
         case "#messages":
             void renderMessagesScreen();
             break;

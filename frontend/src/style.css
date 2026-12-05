@@ -1940,3 +1940,126 @@ button:focus-visible {
     margin-left: 18px;
     margin-right: 18px;
 }
+
+/* Notifications screen */
+.notification-bell {
+    position: relative;
+}
+
+#notification-count {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 18px;
+    padding: 2px 4px;
+    border: 1px solid white;
+    border-radius: 12px;
+    background: var(--blue);
+    color: white;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 14px;
+}
+
+#notification-count[hidden] {
+    display: none;
+}
+
+.notification-news,
+.notification-day {
+    color: var(--blue);
+    background: #cdd8ff;
+    border-radius: 24px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.notification-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 18px 12px;
+}
+
+.notification-tools p {
+    color: #53617b;
+    font-size: 12px;
+}
+
+.notification-tools button {
+    border: none;
+    background: transparent;
+    color: var(--blue);
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.notification-tools button:disabled {
+    opacity: .45;
+    cursor: default;
+}
+
+.notification-list {
+    padding: 12px 0 24px;
+    color: #344c92;
+}
+
+.notification-day {
+    display: table;
+    margin: 12px 18px;
+}
+
+.notification-entry {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    padding: 16px 18px;
+    border: none;
+    border-bottom: 1px solid #eef1fa;
+    background: white;
+    color: #182441;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+}
+
+.notification-entry.unread {
+    background: #cdd8ff;
+}
+
+.notification-icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    border-radius: 50%;
+    color: white;
+    background: var(--blue);
+}
+
+.notification-content {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+}
+
+.notification-content strong {
+    font-size: 15px;
+}
+
+.notification-content span,
+.notification-content small {
+    font-size: 12px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.notification-content small {
+    color: #526389;
+}

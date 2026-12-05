@@ -6,7 +6,7 @@ def main():
         init_db()
         with db() as connection:
             print('Connection OK:', 'demo SQLite' if DEMO else 'PostgreSQL')
-            for table in ('users', 'sessions', 'doctors', 'favorites', 'favorite_services', 'appointments', 'reviews', 'messages'):
+            for table in ('users', 'sessions', 'doctors', 'favorites', 'favorite_services', 'appointments', 'reviews', 'messages', 'notifications'):
                 result = connection.execute(
                     'SELECT COUNT(*) AS count FROM ' + table
                 ).fetchone()

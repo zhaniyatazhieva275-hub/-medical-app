@@ -315,7 +315,7 @@ def create_appointment(body: AppointmentCreate, user=Depends(current_user)):
         raise HTTPException(400, 'Enter a fictional patient name.')
     appointment_id = uuid.uuid4().hex
     with db() as connection:
-        require_doctor(connection, body.doctor_id)
+        doctor = require_doctor(connection, body.doctor_id)
         result = connection.execute(
             '''
             INSERT INTO appointments (
@@ -334,6 +334,11 @@ def create_appointment(body: AppointmentCreate, user=Depends(current_user)):
         ).fetchone()
         if result is None:
             raise HTTPException(409, 'This time was just booked. Select another slot.')
+        create_notification(
+            connection, user['id'], 'booking', 'Scheduled Appointment',
+            f"Demo appointment with {doctor['name']} on {body.appointment_date} at {body.appointment_time}.",
+            appointment_id,
+        )
     return {'id': appointment_id, 'status': 'upcoming'}
 
 
@@ -414,6 +419,11 @@ def cancel_appointment(appointment_id: str, user=Depends(current_user)):
             if existing is None:
                 raise HTTPException(404, 'Appointment not found.')
             raise HTTPException(409, 'Only upcoming appointments can be cancelled.')
+        create_notification(
+            connection, user['id'], 'cancellation', 'Appointment Cancelled',
+            'Your demo appointment was cancelled and the time slot is available again.',
+            appointment_id,
+        )
     return dict(result)
 
 
@@ -500,7 +510,7 @@ def send_message(doctor_id: str, body: MessageCreate, user=Depends(current_user)
         (str(uuid.uuid4()), 'demo', reply, now + 1),
     ]
     with db() as connection:
-        require_doctor(connection, doctor_id)
+        doctor = require_doctor(connection, doctor_id)
         for message_id, sender, text, timestamp in messages:
             connection.execute(
                 """
@@ -509,10 +519,74 @@ def send_message(doctor_id: str, body: MessageCreate, user=Depends(current_user)
                 """,
                 (message_id, user['id'], doctor_id, sender, text, timestamp),
             )
+        create_notification(
+            connection, user['id'], 'message', 'New Demo Message',
+            f"An automated reply is available in the demo chat with {doctor['name']}.",
+            doctor_id,
+        )
     return [
         {'id': message_id, 'sender': sender, 'body': text, 'created_at': timestamp}
         for message_id, sender, text, timestamp in messages
     ]
+
+
+def create_notification(connection, user_id: str, kind: str, title: str,
+                        body: str, target_id: str):
+    connection.execute(
+        """
+        INSERT INTO notifications (
+            id, user_id, kind, title, body, target_id, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (uuid.uuid4().hex, user_id, kind, title, body, target_id,
+         int(time.time() * 1000)),
+    )
+
+
+@app.get('/api/notifications')
+def list_notifications(user=Depends(current_user)):
+    with db() as connection:
+        rows = connection.execute(
+            """
+            SELECT id, kind, title, body, target_id, created_at, is_read
+            FROM notifications
+            WHERE user_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT 100
+            """,
+            (user['id'],),
+        ).fetchall()
+        count = connection.execute(
+            'SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND is_read = 0',
+            (user['id'],),
+        ).fetchone()
+    return {'items': [dict(row) for row in rows], 'unread': count['count']}
+
+
+@app.patch('/api/notifications/read-all')
+def read_all_notifications(user=Depends(current_user)):
+    with db() as connection:
+        connection.execute(
+            'UPDATE notifications SET is_read = 1 WHERE user_id = ?',
+            (user['id'],),
+        )
+    return {'unread': 0}
+
+
+@app.patch('/api/notifications/{notification_id}/read')
+def read_notification(notification_id: str, user=Depends(current_user)):
+    with db() as connection:
+        row = connection.execute(
+            """
+            UPDATE notifications SET is_read = 1
+            WHERE id = ? AND user_id = ?
+            RETURNING id
+            """,
+            (notification_id, user['id']),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(404, 'Notification not found.')
+    return {'id': notification_id, 'is_read': 1}
 
 
 app.mount(

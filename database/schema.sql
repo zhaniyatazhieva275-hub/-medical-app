@@ -94,3 +94,17 @@ CREATE TABLE IF NOT EXISTS messages (
 
 CREATE INDEX IF NOT EXISTS messages_conversation_index
     ON messages(user_id, doctor_id, created_at);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('booking', 'cancellation', 'message')),
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    created_at BIGINT NOT NULL,
+    is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1))
+);
+
+CREATE INDEX IF NOT EXISTS notifications_user_created_index
+    ON notifications(user_id, created_at);
