@@ -337,6 +337,7 @@ async function renderAccountScreen(): Promise<void> {
                 <p>Your demo account is ready.</p>
                 <p><a class="text-link" href="#home">Back to Home</a></p>
                 <p><a class="text-link" href="#favorites">Favorites</a></p>
+                <p><a class="text-link" href="#appointments">All Appointments</a></p>
             </section>
             <button class="primary-button" id="logout-button" type="button">Log Out</button>
             <p class="stage-message" id="stage-message" role="status"></p>
@@ -566,7 +567,7 @@ async function renderHomeScreen(): Promise<void> {
                 <button type="button" class="active" id="home-nav-home" aria-current="page">${homeIcon("home")}<span>Home</span></button>
                 <button type="button" data-home-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
-                <a href="#schedule">${homeIcon("calendar")}<span>Schedule</span></a>
+                <a href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
             </nav>
         </main>
     `;
@@ -748,7 +749,7 @@ async function renderDoctorsScreen(): Promise<void> {
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
                 <button type="button" data-catalog-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
-                <a href="#schedule">${homeIcon("calendar")}<span>Schedule</span></a>
+                <a href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
             </nav>
         </main>
     `;
@@ -964,7 +965,7 @@ async function renderDoctorProfile(id: string): Promise<void> {
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
                 <button type="button" data-profile-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
-                <button type="button" id="profile-nav-schedule">${homeIcon("calendar")}<span>Schedule</span></button>
+                <a href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
             </nav>
         </main>
     `;
@@ -978,7 +979,6 @@ async function renderDoctorProfile(id: string): Promise<void> {
     }
 
     document.getElementById("profile-schedule")?.addEventListener("click", openCalendar);
-    document.getElementById("profile-nav-schedule")?.addEventListener("click", openCalendar);
     document.querySelectorAll<HTMLButtonElement>("[data-profile-feature]").forEach((button) => {
         button.addEventListener("click", () => homeFeatureMessage(button.dataset.profileFeature || ""));
     });
@@ -1102,7 +1102,7 @@ async function renderFavoritesScreen(): Promise<void> {
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
                 <button type="button" data-favorite-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
-                <a href="#schedule">${homeIcon("calendar")}<span>Schedule</span></a>
+                <a href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
             </nav>
         </main>
     `;
@@ -1276,7 +1276,7 @@ async function renderScheduleScreen(id = "", requestedDay = ""): Promise<void> {
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
                 <button type="button" id="booking-message">${homeIcon("chat")}<span>Messages</span></button>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
-                <a class="active" href="#schedule">${homeIcon("calendar")}<span>Schedule</span></a>
+                <a class="active" href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
             </nav>
         </main>
     `;
@@ -1424,7 +1424,7 @@ async function renderAppointmentDetails(id: string): Promise<void> {
     root.innerHTML = `
         <main class="home-screen appointment-screen">
             <header class="catalog-header">
-                <a class="back-link" href="#home" aria-label="Back to home">‹</a>
+                <a class="back-link" href="#appointments" aria-label="Back to appointments">‹</a>
                 <h1>Your Appointment</h1>
                 <span class="catalog-header-icon">${homeIcon("calendar")}</span>
             </header>
@@ -1458,7 +1458,7 @@ async function renderAppointmentDetails(id: string): Promise<void> {
     root.innerHTML = `
         <main class="home-screen appointment-screen" aria-labelledby="appointment-title">
             <header class="catalog-header">
-                <a class="back-link" href="#home" aria-label="Back to home">‹</a>
+                <a class="back-link" href="#appointments" aria-label="Back to appointments">‹</a>
                 <h1 id="appointment-title">Your Appointment</h1>
                 <span class="catalog-header-icon">${homeIcon("calendar")}</span>
             </header>
@@ -1502,13 +1502,13 @@ async function renderAppointmentDetails(id: string): Promise<void> {
                         <button id="confirm-cancel" class="primary-button" type="button">Yes, Cancel</button>
                     </div>
                 ` : ""}
-                <a class="primary-button" href="#home">Back to Home</a>
+                <a class="primary-button" href="#appointments">All Appointments</a>
             </section>
             <nav class="home-nav" aria-label="Main navigation">
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
                 <button id="appointment-message" type="button">${homeIcon("chat")}<span>Messages</span></button>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
-                <a class="active" href="#schedule">${homeIcon("calendar")}<span>Schedule</span></a>
+                <a class="active" href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
             </nav>
         </main>
     `;
@@ -1567,6 +1567,153 @@ async function renderAppointmentDetails(id: string): Promise<void> {
     });
 }
 
+// Appointment history: only the authenticated user's demo bookings are shown.
+type HistoryStatus = "completed" | "upcoming" | "cancelled";
+
+function historyDateLabel(value: string): string {
+    const parsed = new Date(`${value}T12:00:00`);
+    if (Number.isNaN(parsed.getTime())) {
+        return value;
+    }
+    return parsed.toLocaleDateString("en-GB", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+    });
+}
+
+function renderAppointmentHistory(items: SavedAppointment[], status: HistoryStatus): void {
+    const list = document.getElementById("history-list");
+    if (!list) {
+        return;
+    }
+    const filtered = items.filter((item) => item.status === status);
+    filtered.sort((first, second) => {
+        const order = `${first.appointment_date} ${first.appointment_time}`
+            .localeCompare(`${second.appointment_date} ${second.appointment_time}`);
+        return status === "upcoming" ? order : -order;
+    });
+    list.replaceChildren();
+    if (!filtered.length) {
+        const empty = document.createElement("div");
+        empty.className = "history-empty";
+        empty.textContent = `No ${status} appointments yet.`;
+        list.append(empty);
+        return;
+    }
+    for (const item of filtered) {
+        const doctor = getDoctorById(item.doctor_id);
+        const card = document.createElement("article");
+        card.className = "history-card";
+        card.innerHTML = `
+            <div class="history-doctor">
+                ${doctor ? `<img src="/assets/${doctor.avatar}" alt="Doctor avatar">` : ""}
+                <div class="history-doctor-copy">
+                    <h2></h2>
+                    <p></p>
+                    <span class="history-rating">${doctor ? `★ ${doctor.rating} · ${doctor.gender}` : "Demo doctor"}</span>
+                </div>
+            </div>
+            <div class="history-meta">
+                <span class="history-date"></span>
+                <span class="history-time"></span>
+            </div>
+            <div class="history-card-actions">
+                <a class="primary-button history-details">Details</a>
+                ${status !== "upcoming" ? '<a class="secondary-button history-rebook">Re-Book</a>' : ""}
+            </div>
+        `;
+        card.querySelector("h2")!.textContent = item.doctor_name;
+        card.querySelector("p")!.textContent = item.specialty;
+        card.querySelector(".history-date")!.textContent = historyDateLabel(item.appointment_date);
+        card.querySelector(".history-time")!.textContent = `${item.appointment_time} · 30 min`;
+        const details = card.querySelector<HTMLAnchorElement>(".history-details")!;
+        details.href = `#appointment/${encodeURIComponent(item.id)}`;
+        const rebook = card.querySelector<HTMLAnchorElement>(".history-rebook");
+        if (rebook) {
+            rebook.href = `#schedule/${encodeURIComponent(item.doctor_id)}`;
+        }
+        list.append(card);
+    }
+}
+
+async function renderAppointmentsScreen(): Promise<void> {
+    if (!root) {
+        return;
+    }
+    const route = window.location.hash;
+    root.innerHTML = `
+        <main class="home-screen history-screen" aria-labelledby="history-title">
+            <header class="catalog-header">
+                <a class="back-link" href="#home" aria-label="Back to home">‹</a>
+                <h1 id="history-title">All Appointments</h1>
+                <span class="catalog-header-icon">${homeIcon("calendar")}</span>
+            </header>
+            <div class="history-tabs" aria-label="Filter appointments">
+                <button type="button" data-history-status="completed" aria-pressed="false">Complete</button>
+                <button type="button" data-history-status="upcoming" aria-pressed="true">Upcoming</button>
+                <button type="button" data-history-status="cancelled" aria-pressed="false">Cancelled</button>
+            </div>
+            <p class="booking-demo">Educational demo · Elapsed bookings are marked complete automatically. This is not a record of medical care.</p>
+            <section id="history-list" class="history-list" aria-live="polite">
+                <p class="catalog-loading">Loading appointments...</p>
+            </section>
+            <a class="primary-button history-new" href="#schedule">Book Appointment</a>
+            <p id="history-feedback" class="home-status" role="status"></p>
+            <nav class="home-nav" aria-label="Main navigation">
+                <a href="#home">${homeIcon("home")}<span>Home</span></a>
+                <button type="button" id="history-message">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#account">${homeIcon("user")}<span>Profile</span></a>
+                <a class="active" href="#appointments" aria-current="page">${homeIcon("calendar")}<span>Appointments</span></a>
+            </nav>
+        </main>
+    `;
+    try {
+        await apiRequest("/api/me");
+    } catch {
+        if (window.location.hash === route) {
+            window.location.hash = "login";
+        }
+        return;
+    }
+    if (window.location.hash !== route) {
+        return;
+    }
+    let items: SavedAppointment[];
+    try {
+        items = await apiRequest("/api/appointments");
+    } catch (error) {
+        if (window.location.hash === route) {
+            const list = document.getElementById("history-list");
+            if (list) {
+                list.textContent = error instanceof Error ? error.message : "Unable to load appointments.";
+            }
+        }
+        return;
+    }
+    if (window.location.hash !== route) {
+        return;
+    }
+    const tabs = document.querySelectorAll<HTMLButtonElement>("[data-history-status]");
+    tabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+            const status = tab.dataset.historyStatus as HistoryStatus;
+            tabs.forEach((button) => {
+                button.setAttribute("aria-pressed", String(button === tab));
+            });
+            renderAppointmentHistory(items, status);
+        });
+    });
+    document.getElementById("history-message")?.addEventListener("click", () => {
+        const feedback = document.getElementById("history-feedback");
+        if (feedback) {
+            feedback.textContent = "Messaging will be available later.";
+        }
+    });
+    renderAppointmentHistory(items, "upcoming");
+}
+
 function renderCurrentScreen(): void {
     window.clearTimeout(splashTimer);
 
@@ -1588,6 +1735,9 @@ function renderCurrentScreen(): void {
     }
 
     switch (hash) {
+        case "#appointments":
+            void renderAppointmentsScreen();
+            break;
         case "#welcome":
             renderWelcomeScreen();
             break;

@@ -1514,3 +1514,118 @@ button:focus-visible {
     box-sizing: border-box;
     text-decoration: none;
 }
+
+/* All appointments */
+.history-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+    margin: 10px 20px 18px;
+}
+
+.history-tabs button {
+    border: 0;
+    border-radius: 22px;
+    background: #d1dcff;
+    color: #245cf4;
+    padding: 9px 4px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.history-tabs button[aria-pressed="true"] {
+    background: var(--blue);
+    color: white;
+}
+
+.history-list {
+    display: grid;
+    gap: 14px;
+    padding: 12px 20px 8px;
+}
+
+.history-card {
+    display: grid;
+    gap: 12px;
+    padding: 15px;
+    border-radius: 17px;
+    background: #cdd8ff;
+}
+
+.history-doctor {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.history-doctor img {
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.history-doctor-copy {
+    min-width: 0;
+}
+
+.history-doctor h2 {
+    margin: 0 0 4px;
+    color: var(--blue);
+    font-size: 14px;
+    line-height: 1.35;
+}
+
+.history-doctor p {
+    margin: 0 0 5px;
+    font-size: 12px;
+}
+
+.history-rating,
+.history-meta span {
+    display: inline-block;
+    padding: 4px 9px;
+    border-radius: 18px;
+    background: white;
+    color: #3c61c6;
+    font-size: 11px;
+}
+
+.history-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.history-card-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.history-card-actions a {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    padding: 9px 12px;
+    text-decoration: none;
+    text-align: center;
+    font-size: 13px;
+}
+
+.history-empty {
+    border-radius: 14px;
+    background: #edf1ff;
+    padding: 24px 14px;
+    text-align: center;
+    font-size: 13px;
+    color: #425981;
+}
+
+.history-new {
+    display: block;
+    margin: 14px 20px 24px;
+    width: auto;
+    text-align: center;
+    text-decoration: none;
+}

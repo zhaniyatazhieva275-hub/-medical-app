@@ -337,9 +337,28 @@ def create_appointment(body: AppointmentCreate, user=Depends(current_user)):
     return {'id': appointment_id, 'status': 'upcoming'}
 
 
+def refresh_demo_appointment_status(connection, user_id: str):
+    # Elapsed bookings are completed for the educational calendar only.
+    # This does not attest that medical care actually occurred.
+    cutoff = datetime.now() - timedelta(minutes=30)
+    cutoff_day = cutoff.date().isoformat()
+    cutoff_time = cutoff.strftime('%H:%M')
+    connection.execute(
+        """
+        UPDATE appointments
+        SET status = 'completed'
+        WHERE user_id = ? AND status = 'upcoming'
+          AND (appointment_date < ? OR
+              (appointment_date = ? AND appointment_time <= ?))
+        """,
+        (user_id, cutoff_day, cutoff_day, cutoff_time),
+    )
+
+
 @app.get('/api/appointments')
 def list_appointments(user=Depends(current_user)):
     with db() as connection:
+        refresh_demo_appointment_status(connection, user['id'])
         rows = connection.execute(
             '''
             SELECT a.id, a.doctor_id, d.name AS doctor_name, d.specialty,
@@ -357,6 +376,7 @@ def list_appointments(user=Depends(current_user)):
 @app.get('/api/appointments/{appointment_id}')
 def appointment_details(appointment_id: str, user=Depends(current_user)):
     with db() as connection:
+        refresh_demo_appointment_status(connection, user['id'])
         row = connection.execute(
             '''
             SELECT a.id, a.doctor_id, d.name AS doctor_name, d.specialty,
@@ -376,6 +396,7 @@ def appointment_details(appointment_id: str, user=Depends(current_user)):
 @app.patch('/api/appointments/{appointment_id}/cancel')
 def cancel_appointment(appointment_id: str, user=Depends(current_user)):
     with db() as connection:
+        refresh_demo_appointment_status(connection, user['id'])
         result = connection.execute(
             '''
             UPDATE appointments
