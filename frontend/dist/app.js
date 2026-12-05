@@ -344,6 +344,9 @@ async function renderAccountScreen() {
 }
 const homeDoctors = [
     {
+        id: "olivia",
+        experience: 20,
+        focus: "Skin care and the relationship between hormones and skin.",
         name: "Dr. Olivia Turner, M.D.",
         specialty: "Dermato-Endocrinology",
         gender: "Female",
@@ -351,6 +354,9 @@ const homeDoctors = [
         rating: "5.0",
     },
     {
+        id: "alex",
+        experience: 15,
+        focus: "Genetics and research into inherited skin conditions.",
         name: "Dr. Alexander Bennett, Ph.D.",
         specialty: "Dermato-Genetics",
         gender: "Male",
@@ -358,6 +364,9 @@ const homeDoctors = [
         rating: "4.5",
     },
     {
+        id: "sophia",
+        experience: 12,
+        focus: "Cosmetic dermatology and skin-related biomaterials research.",
         name: "Dr. Sophia Martinez, Ph.D.",
         specialty: "Cosmetic Bioengineering",
         gender: "Female",
@@ -365,6 +374,9 @@ const homeDoctors = [
         rating: "5.0",
     },
     {
+        id: "michael",
+        experience: 18,
+        focus: "Sun-related skin changes and preventive skin care.",
         name: "Dr. Michael Davidson, M.D.",
         specialty: "Solar Dermatology",
         gender: "Male",
@@ -407,13 +419,13 @@ function renderHomeDoctors(query = "") {
                 alt="${doctor.gender} doctor avatar">
             <div class="home-doctor-content">
                 <div class="home-doctor-name">
-                    <strong>${doctor.name}</strong>
+                    <a class="home-doctor-link" href="#doctor/${doctor.id}"><strong>${doctor.name}</strong></a>
                     <span>${doctor.specialty}</span>
                 </div>
                 <div class="home-doctor-meta">
                     <span>★ ${doctor.rating}</span>
                     <span>${doctor.gender}</span>
-                    <span class="home-demo-label">Demo</span>
+                    <a class="home-doctor-info-link" href="#doctor/${doctor.id}">Info</a>
                 </div>
             </div>
         </article>
@@ -592,11 +604,9 @@ function renderDoctorResults(filters) {
                     </div>
                 </div>
             </div>
-            <details class="catalog-details">
-                <summary>Info</summary>
-                <p>${doctor.name} is an illustrative profile in ${doctor.specialty}.
-                    This is a fictional doctor and the displayed rating is for demonstration.</p>
-            </details>
+            <div class="catalog-details">
+                <a class="doctor-info-link" href="#doctor/${doctor.id}">Info</a>
+            </div>
         </article>
     `).join("");
 }
@@ -713,9 +723,171 @@ async function renderDoctorsScreen() {
     });
     updateResults();
 }
+// Doctor profile: calendar dates are previews until booking is implemented.
+function getDoctorById(id) {
+    return homeDoctors.find((doctor) => doctor.id === id);
+}
+function profileDateKey(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+function renderProfileCalendar(month, selected) {
+    const calendar = document.getElementById("profile-calendar");
+    if (!calendar) {
+        return;
+    }
+    const year = month.getFullYear();
+    const monthIndex = month.getMonth();
+    const firstDay = (new Date(year, monthIndex, 1).getDay() + 6) % 7;
+    const dayCount = new Date(year, monthIndex + 1, 0).getDate();
+    const today = profileDateKey(new Date());
+    const currentMonth = new Date();
+    const atCurrentMonth = year === currentMonth.getFullYear()
+        && monthIndex === currentMonth.getMonth();
+    const days = Array.from({ length: dayCount }, (_, index) => {
+        const day = index + 1;
+        const date = new Date(year, monthIndex, day);
+        const key = profileDateKey(date);
+        return `
+            <button type="button" class="profile-day"
+                data-profile-date="${key}" aria-pressed="${key === selected}"
+                ${key < today ? "disabled" : ""}>
+                ${day}
+            </button>
+        `;
+    }).join("");
+    calendar.innerHTML = `
+        <div class="profile-month-heading">
+            <button type="button" id="profile-prev-month" aria-label="Previous month"
+                ${atCurrentMonth ? "disabled" : ""}>‹</button>
+            <h2>${month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h2>
+            <button type="button" id="profile-next-month" aria-label="Next month">›</button>
+        </div>
+        <div class="profile-weekdays" aria-hidden="true">
+            ${["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map((day) => `<span>${day}</span>`).join("")}
+        </div>
+        <div class="profile-days">
+            ${'<span aria-hidden="true"></span>'.repeat(firstDay)}
+            ${days}
+        </div>
+        <p class="profile-date-note" role="status">Selected date: ${selected}. Availability is not connected yet.</p>
+    `;
+    document.getElementById("profile-prev-month")?.addEventListener("click", () => {
+        renderProfileCalendar(new Date(year, monthIndex - 1, 1), selected);
+    });
+    document.getElementById("profile-next-month")?.addEventListener("click", () => {
+        renderProfileCalendar(new Date(year, monthIndex + 1, 1), selected);
+    });
+    calendar.querySelectorAll("[data-profile-date]").forEach((button) => {
+        button.addEventListener("click", () => {
+            renderProfileCalendar(month, button.dataset.profileDate || selected);
+        });
+    });
+}
+async function renderDoctorProfile(id) {
+    if (!root) {
+        return;
+    }
+    const route = window.location.hash;
+    root.innerHTML = `
+        <main class="home-screen doctor-profile-screen">
+            <p class="catalog-loading" role="status">Loading doctor profile...</p>
+        </main>
+    `;
+    try {
+        await apiRequest("/api/me");
+    }
+    catch {
+        if (window.location.hash === route) {
+            window.location.hash = "login";
+        }
+        return;
+    }
+    if (window.location.hash !== route) {
+        return;
+    }
+    const doctor = getDoctorById(id);
+    if (!doctor) {
+        root.innerHTML = `
+            <main class="home-screen doctor-profile-screen">
+                <div class="doctor-empty">
+                    <h1>Doctor not found</h1>
+                    <a class="doctor-info-link" href="#doctors">Back to doctors</a>
+                </div>
+            </main>
+        `;
+        return;
+    }
+    root.innerHTML = `
+        <main class="home-screen doctor-profile-screen" aria-labelledby="profile-title">
+            <header class="catalog-header">
+                <a class="back-link" href="#doctors" aria-label="Back to doctors">‹</a>
+                <h1 id="profile-title">Doctor Info</h1>
+                <span class="catalog-header-icon">${homeIcon("doctor")}</span>
+            </header>
+            <section class="profile-doctor-card" aria-label="Doctor information">
+                <div class="profile-doctor-top">
+                    <img class="profile-portrait" src="/assets/${doctor.avatar}"
+                        alt="Illustrated avatar of ${doctor.name}">
+                    <div class="profile-focus">
+                        <span class="profile-experience">${doctor.experience} years experience</span>
+                        <p><strong>Focus:</strong> ${doctor.focus}</p>
+                    </div>
+                </div>
+                <div class="profile-identity">
+                    <h2>${doctor.name}</h2>
+                    <p>${doctor.specialty}</p>
+                </div>
+                <div class="catalog-meta profile-meta">
+                    <span>★ ${doctor.rating}</span>
+                    <span>${doctor.gender}</span>
+                    <span>Demo profile</span>
+                </div>
+                <button class="profile-schedule-button" id="profile-schedule" type="button">
+                    ${homeIcon("calendar")} Schedule
+                </button>
+            </section>
+            <section class="profile-description">
+                <h2>Profile</h2>
+                <p>${doctor.name} is a fictional specialist in ${doctor.specialty} for the medical-app educational project.</p>
+                <h2>Career Path</h2>
+                <p>The example profile represents ${doctor.experience} years of professional experience in dermatology-related practice and research.</p>
+                <h2>Highlights</h2>
+                <p>${doctor.focus} The displayed experience and ratings are illustrative, not verified credentials.</p>
+            </section>
+            <section id="profile-calendar" class="profile-calendar" aria-label="Calendar preview"></section>
+            <p class="catalog-notice">Educational demo, not a medical service. Booking will be available when scheduling is implemented.</p>
+            <p id="home-status" class="home-status" role="status"></p>
+            <nav class="home-nav" aria-label="Main navigation">
+                <a href="#home">${homeIcon("home")}<span>Home</span></a>
+                <button type="button" data-profile-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#account">${homeIcon("user")}<span>Profile</span></a>
+                <button type="button" id="profile-nav-schedule">${homeIcon("calendar")}<span>Schedule</span></button>
+            </nav>
+        </main>
+    `;
+    const today = new Date();
+    renderProfileCalendar(new Date(today.getFullYear(), today.getMonth(), 1), profileDateKey(today));
+    function openCalendar() {
+        document.getElementById("profile-calendar")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        homeFeatureMessage("Select a date to preview the calendar. Booking is not connected yet.");
+    }
+    document.getElementById("profile-schedule")?.addEventListener("click", openCalendar);
+    document.getElementById("profile-nav-schedule")?.addEventListener("click", openCalendar);
+    document.querySelectorAll("[data-profile-feature]").forEach((button) => {
+        button.addEventListener("click", () => homeFeatureMessage(button.dataset.profileFeature || ""));
+    });
+}
 function renderCurrentScreen() {
     window.clearTimeout(splashTimer);
-    switch (window.location.hash) {
+    const hash = window.location.hash;
+    if (hash.startsWith("#doctor/")) {
+        void renderDoctorProfile(hash.slice("#doctor/".length));
+        return;
+    }
+    switch (hash) {
         case "#welcome":
             renderWelcomeScreen();
             break;
