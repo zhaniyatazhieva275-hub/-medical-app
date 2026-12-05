@@ -52,3 +52,26 @@ CREATE TABLE IF NOT EXISTS favorite_services (
     service_id TEXT NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
     PRIMARY KEY (user_id, service_id)
 );
+
+CREATE TABLE IF NOT EXISTS appointments (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    doctor_id TEXT NOT NULL REFERENCES doctors(id),
+    appointment_date TEXT NOT NULL,
+    appointment_time TEXT NOT NULL,
+    booking_for TEXT NOT NULL CHECK (booking_for IN ('self', 'another')),
+    patient_name TEXT NOT NULL,
+    age INTEGER CHECK (age BETWEEN 0 AND 120),
+    gender TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'upcoming'
+        CHECK (status IN ('upcoming', 'completed', 'cancelled')),
+    created_at BIGINT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS appointments_active_slot_unique
+    ON appointments(doctor_id, appointment_date, appointment_time)
+    WHERE status = 'upcoming';
+
+CREATE INDEX IF NOT EXISTS appointments_user_index
+    ON appointments(user_id, appointment_date);

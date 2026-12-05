@@ -501,6 +501,8 @@ function renderHomeCalendar(offset = 0): void {
         day: "numeric",
     }) + (offset === 0 ? " · Today" : "");
 
+    void loadHomeAppointments(profileDateKey(homeDate(offset)));
+
     days.querySelectorAll<HTMLButtonElement>("[data-home-day]").forEach((button) => {
         button.addEventListener("click", () => {
             renderHomeCalendar(Number(button.dataset.homeDay));
@@ -549,10 +551,7 @@ async function renderHomeScreen(): Promise<void> {
                 <div id="home-days" class="home-days"></div>
                 <div class="home-schedule-box">
                     <h2 id="home-date-label"></h2>
-                    <div class="home-timeline"><span>9 AM</span><span></span></div>
-                    <div class="home-timeline"><span>10 AM</span><p>No appointments yet</p></div>
-                    <div class="home-timeline"><span>11 AM</span><span></span></div>
-                    <div class="home-timeline"><span>12 PM</span><span></span></div>
+                    <div id="home-appointments" aria-live="polite"></div>
                 </div>
             </section>
 
@@ -567,7 +566,7 @@ async function renderHomeScreen(): Promise<void> {
                 <button type="button" class="active" id="home-nav-home" aria-current="page">${homeIcon("home")}<span>Home</span></button>
                 <button type="button" data-home-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
-                <button type="button" data-home-feature="Appointment booking will be added later.">${homeIcon("calendar")}<span>Schedule</span></button>
+                <a href="#schedule">${homeIcon("calendar")}<span>Schedule</span></a>
             </nav>
         </main>
     `;
@@ -677,6 +676,7 @@ function renderDoctorResults(filters: DoctorFilters): void {
             </div>
             <div class="catalog-details">
                 <a class="doctor-info-link" href="#doctor/${doctor.id}">Info</a>
+                <a class="doctor-info-link" href="#schedule/${doctor.id}">Schedule</a>
                 ${favoriteButton(doctor.id)}
             </div>
         </article>
@@ -748,7 +748,7 @@ async function renderDoctorsScreen(): Promise<void> {
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
                 <button type="button" data-catalog-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
-                <button type="button" data-catalog-feature="Appointment booking will be added later.">${homeIcon("calendar")}<span>Schedule</span></button>
+                <a href="#schedule">${homeIcon("calendar")}<span>Schedule</span></a>
             </nav>
         </main>
     `;
@@ -864,7 +864,7 @@ function renderProfileCalendar(month: Date, selected: string): void {
             ${'<span aria-hidden="true"></span>'.repeat(firstDay)}
             ${days}
         </div>
-        <p class="profile-date-note" role="status">Selected date: ${selected}. Availability is not connected yet.</p>
+        <p class="profile-date-note" role="status">Selected date: ${selected}. Select Schedule to view free times.</p>
     `;
 
     document.getElementById("profile-prev-month")?.addEventListener("click", () => {
@@ -958,7 +958,7 @@ async function renderDoctorProfile(id: string): Promise<void> {
                 <p>${doctor.focus} The displayed experience and ratings are illustrative, not verified credentials.</p>
             </section>
             <section id="profile-calendar" class="profile-calendar" aria-label="Calendar preview"></section>
-            <p class="catalog-notice">Educational demo, not a medical service. Booking will be available when scheduling is implemented.</p>
+            <p class="catalog-notice">Educational demo, not a medical service. Scheduling creates a local demo booking.</p>
             <p id="home-status" class="home-status" role="status"></p>
             <nav class="home-nav" aria-label="Main navigation">
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
@@ -973,8 +973,8 @@ async function renderDoctorProfile(id: string): Promise<void> {
     renderProfileCalendar(new Date(today.getFullYear(), today.getMonth(), 1), profileDateKey(today));
 
     function openCalendar(): void {
-        document.getElementById("profile-calendar")?.scrollIntoView({ behavior: "smooth", block: "center" });
-        homeFeatureMessage("Select a date to preview the calendar. Booking is not connected yet.");
+        const selected = document.querySelector<HTMLButtonElement>('[data-profile-date][aria-pressed="true"]');
+        window.location.hash = `schedule/${doctor.id}/${selected?.dataset.profileDate || profileDateKey(today)}`;
     }
 
     document.getElementById("profile-schedule")?.addEventListener("click", openCalendar);
@@ -1064,6 +1064,7 @@ function renderFavoriteResults(): void {
             </div>
             <div class="catalog-details">
                 <a class="doctor-info-link" href="#doctor/${doctor.id}">Info</a>
+                <a class="doctor-info-link" href="#schedule/${doctor.id}">Schedule</a>
                 ${favoriteButton(doctor.id)}
             </div>
         </article>
@@ -1101,7 +1102,7 @@ async function renderFavoritesScreen(): Promise<void> {
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
                 <button type="button" data-favorite-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
-                <button type="button" data-favorite-feature="Appointment booking will be added later.">${homeIcon("calendar")}<span>Schedule</span></button>
+                <a href="#schedule">${homeIcon("calendar")}<span>Schedule</span></a>
             </nav>
         </main>
     `;
@@ -1155,12 +1156,269 @@ root?.addEventListener("click", async (event) => {
     }
 });
 
+// Schedule: a local educational booking, not an actual medical appointment.
+interface BookingSlot {
+    time: string;
+    available: boolean;
+}
+
+interface SavedAppointment {
+    id: string;
+    doctor_id: string;
+    doctor_name: string;
+    specialty: string;
+    appointment_date: string;
+    appointment_time: string;
+    status: string;
+}
+
+async function loadHomeAppointments(day: string): Promise<void> {
+    const panel = document.getElementById("home-appointments");
+    if (!panel) return;
+    panel.dataset.day = day;
+    panel.textContent = "Loading schedule...";
+    try {
+        const appointments: SavedAppointment[] = await apiRequest("/api/appointments");
+        if (!panel.isConnected || panel.dataset.day !== day) return;
+        const selected = appointments.filter((item) =>
+            item.appointment_date === day && item.status === "upcoming"
+        );
+        panel.replaceChildren();
+        if (selected.length === 0) {
+            const empty = document.createElement("p");
+            empty.className = "schedule-empty";
+            empty.textContent = "No appointments on this date.";
+            panel.append(empty);
+        }
+        for (const appointment of selected) {
+            const line = document.createElement("div");
+            line.className = "home-timeline";
+            const time = document.createElement("span");
+            time.textContent = appointment.appointment_time;
+            const card = document.createElement("p");
+            card.textContent = `${appointment.doctor_name} · ${appointment.specialty}`;
+            line.append(time, card);
+            panel.append(line);
+        }
+    } catch {
+        if (panel.isConnected && panel.dataset.day === day) {
+            panel.textContent = "Could not load your schedule.";
+        }
+    }
+}
+
+async function renderScheduleScreen(id = "", requestedDay = ""): Promise<void> {
+    if (!root) return;
+    const route = window.location.hash;
+    root.innerHTML = '<main class="home-screen"><p class="catalog-loading">Loading schedule...</p></main>';
+    try {
+        await apiRequest("/api/me");
+    } catch {
+        if (window.location.hash === route) window.location.hash = "login";
+        return;
+    }
+    if (window.location.hash !== route) return;
+
+    const today = profileDateKey(new Date());
+    const limit = profileDateKey(homeDate(90));
+    let selectedDay = /^\d{4}-\d{2}-\d{2}$/.test(requestedDay)
+        && requestedDay >= today && requestedDay <= limit ? requestedDay : today;
+    let doctor = getDoctorById(id) || homeDoctors[0];
+    let selectedTime = "";
+    let requestNumber = 0;
+    let submitting = false;
+
+    root.innerHTML = `
+        <main class="home-screen booking-screen" aria-labelledby="booking-title">
+            <header class="catalog-header">
+                <a class="back-link" href="#doctor/${doctor.id}" aria-label="Back to doctor">‹</a>
+                <h1 id="booking-title">Schedule</h1>
+                <span class="catalog-header-icon">${homeIcon("calendar")}</span>
+            </header>
+            <p class="booking-demo">Educational demo · Fictional doctors only. Do not enter real patient or medical information.</p>
+            <section class="booking-doctor" id="booking-doctor"></section>
+            <form id="booking-form" class="booking-form">
+                <label class="booking-label" for="booking-doctor-select">Choose doctor</label>
+                <select id="booking-doctor-select">
+                    ${homeDoctors.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}
+                </select>
+                <section class="booking-calendar">
+                    <label class="booking-label" for="booking-day">Appointment date</label>
+                    <input id="booking-day" type="date" min="${today}" max="${limit}" value="${selectedDay}" required>
+                    <div id="booking-days" class="home-days" aria-label="Upcoming dates"></div>
+                </section>
+                <section class="booking-section">
+                    <h2>Available Time</h2>
+                    <p class="booking-hint">30-minute demo slots · Monday–Saturday</p>
+                    <div id="booking-slots" class="booking-slots" aria-label="Available time slots"></div>
+                </section>
+                <section class="booking-section">
+                    <h2>Patient Details</h2>
+                    <div class="booking-choice">
+                        <label><input type="radio" name="booking-for" value="self" checked> Yourself</label>
+                        <label><input type="radio" name="booking-for" value="another"> Another Person</label>
+                    </div>
+                    <label class="booking-label" for="booking-name">Fictional patient name</label>
+                    <input id="booking-name" maxlength="100" minlength="2" value="Demo Patient" required>
+                    <label class="booking-label" for="booking-age">Example age (optional)</label>
+                    <input id="booking-age" type="number" min="0" max="120" step="1" placeholder="30">
+                    <label class="booking-label" for="booking-gender">Gender (optional)</label>
+                    <select id="booking-gender"><option value="">Not specified</option><option>Male</option><option>Female</option><option>Other</option></select>
+                    <label class="booking-label" for="booking-note">Demo note (optional)</label>
+                    <textarea id="booking-note" maxlength="300" rows="3" placeholder="Example: Demo consultation. No real health information."></textarea>
+                </section>
+                <p id="booking-status" class="home-status" role="status" aria-live="polite"></p>
+                <button class="primary-button booking-submit" id="booking-submit" type="submit" disabled>Confirm Appointment</button>
+            </form>
+            <nav class="home-nav" aria-label="Main navigation">
+                <a href="#home">${homeIcon("home")}<span>Home</span></a>
+                <button type="button" id="booking-message">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#account">${homeIcon("user")}<span>Profile</span></a>
+                <a class="active" href="#schedule">${homeIcon("calendar")}<span>Schedule</span></a>
+            </nav>
+        </main>
+    `;
+
+    const form = document.getElementById("booking-form") as HTMLFormElement;
+    const doctorSelect = document.getElementById("booking-doctor-select") as HTMLSelectElement;
+    const dayInput = document.getElementById("booking-day") as HTMLInputElement;
+    const status = document.getElementById("booking-status") as HTMLElement;
+    const slots = document.getElementById("booking-slots") as HTMLElement;
+    const submit = document.getElementById("booking-submit") as HTMLButtonElement;
+    const dayButtons = document.getElementById("booking-days") as HTMLElement;
+    doctorSelect.value = doctor.id;
+
+    function showDoctor(): void {
+        const panel = document.getElementById("booking-doctor");
+        if (!panel) return;
+        panel.innerHTML = `
+            <img src="/assets/${doctor.avatar}" alt="Doctor avatar">
+            <div><strong>${doctor.name}</strong><p>${doctor.specialty}</p><span>★ ${doctor.rating} · ${doctor.gender}</span></div>
+        `;
+    }
+
+    function showDays(): void {
+        const [year, month, day] = selectedDay.split("-").map(Number);
+        const center = new Date(year, month - 1, day);
+        dayButtons.innerHTML = Array.from({ length: 6 }, (_, index) => {
+            const current = new Date(center);
+            current.setDate(current.getDate() + index);
+            const key = profileDateKey(current);
+            return `<button class="home-day ${key === selectedDay ? "selected" : ""}" type="button" data-booking-day="${key}" aria-pressed="${key === selectedDay}" ${key > limit ? "disabled" : ""}><strong>${current.getDate()}</strong><span>${current.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase()}</span></button>`;
+        }).join("");
+        dayButtons.querySelectorAll<HTMLButtonElement>("[data-booking-day]").forEach((button) => {
+            button.addEventListener("click", () => {
+                dayInput.value = button.dataset.bookingDay || selectedDay;
+                changeDate();
+            });
+        });
+    }
+
+    async function loadSlots(): Promise<void> {
+        const number = ++requestNumber;
+        selectedTime = "";
+        submit.disabled = true;
+        slots.textContent = "Loading available times...";
+        status.textContent = "";
+        try {
+            const data = await apiRequest(`/api/doctors/${doctor.id}/availability?day=${encodeURIComponent(selectedDay)}`);
+            if (number !== requestNumber || !form.isConnected) return;
+            const values: BookingSlot[] = data.slots;
+            slots.innerHTML = values.map((slot) => `<button class="booking-slot" type="button" data-slot="${slot.time}" aria-pressed="false" ${slot.available ? "" : "disabled"}>${slot.time}</button>`).join("");
+            if (!values.some((slot) => slot.available)) {
+                status.textContent = "No free times for this date. Choose another day.";
+            }
+            slots.querySelectorAll<HTMLButtonElement>("[data-slot]").forEach((button) => {
+                button.addEventListener("click", () => {
+                    selectedTime = button.dataset.slot || "";
+                    slots.querySelectorAll<HTMLButtonElement>("[data-slot]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+                    submit.disabled = !selectedTime || submitting;
+                });
+            });
+        } catch (error) {
+            if (number !== requestNumber || !form.isConnected) return;
+            slots.textContent = "Unavailable";
+            status.textContent = error instanceof Error ? error.message : "Unable to load times.";
+        }
+    }
+
+    function changeDate(): void {
+        if (!dayInput.validity.valid) {
+            submit.disabled = true;
+            selectedTime = "";
+            slots.textContent = "Choose a valid date.";
+            requestNumber++;
+            return;
+        }
+        selectedDay = dayInput.value;
+        showDays();
+        void loadSlots();
+    }
+
+    doctorSelect.addEventListener("change", () => {
+        doctor = getDoctorById(doctorSelect.value) || homeDoctors[0];
+        const back = document.querySelector<HTMLAnchorElement>(".booking-screen .back-link");
+        if (back) back.href = `#doctor/${doctor.id}`;
+        showDoctor();
+        void loadSlots();
+    });
+    dayInput.addEventListener("change", changeDate);
+    document.getElementById("booking-message")?.addEventListener("click", () => {
+        status.textContent = "Messages are not available yet.";
+    });
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (submitting || !selectedTime || !form.reportValidity()) return;
+        const value = (key: string) => (document.getElementById(key) as HTMLInputElement).value;
+        const age = value("booking-age");
+        const bookingFor = new FormData(form).get("booking-for");
+        submitting = true;
+        submit.disabled = true;
+        const payload = {
+            doctor_id: doctor.id,
+            appointment_date: selectedDay,
+            appointment_time: selectedTime,
+            booking_for: bookingFor,
+            patient_name: value("booking-name").trim(),
+            age: age === "" ? null : Number(age),
+            gender: value("booking-gender"),
+            note: value("booking-note"),
+        };
+        const submittedDoctor = doctor.name;
+        // Freeze the form while a reservation request is pending.
+        const controls = Array.from(form.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement>("input, button, select, textarea"));
+        const previousStates = controls.map((control) => control.disabled);
+        controls.forEach((control) => control.disabled = true);
+        try {
+            await apiRequest("/api/appointments", "POST", payload);
+            if (!form.isConnected) return;
+            form.innerHTML = `<section class="booking-success" role="status"><div class="booking-check">✓</div><h2>Demo appointment saved</h2><p>${submittedDoctor}</p><p>${payload.appointment_date} · ${payload.appointment_time}</p><p>This is a local demonstration, not a real appointment.</p><a class="primary-button" href="#home">Back to Home</a><a class="text-link" href="#doctors">Browse doctors</a></section>`;
+        } catch (error) {
+            if (!form.isConnected) return;
+            submitting = false;
+            controls.forEach((control, index) => control.disabled = previousStates[index]);
+            await loadSlots();
+            status.textContent = error instanceof Error ? error.message : "Unable to book appointment.";
+        }
+    });
+    showDoctor();
+    showDays();
+    void loadSlots();
+}
+
 function renderCurrentScreen(): void {
     window.clearTimeout(splashTimer);
 
     const hash = window.location.hash;
     if (hash.startsWith("#doctor/")) {
         void renderDoctorProfile(hash.slice("#doctor/".length));
+        return;
+    }
+
+    if (hash === "#schedule" || hash.startsWith("#schedule/")) {
+        const [, doctor, day] = hash.split("/");
+        void renderScheduleScreen(doctor, day);
         return;
     }
 

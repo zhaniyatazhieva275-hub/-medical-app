@@ -5,7 +5,8 @@ import secrets
 import time
 import uuid
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, datetime, time as clock_time, timedelta
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
@@ -231,6 +232,126 @@ def change_favorite(kind: str, item_id: str, body: FavoriteChange,
                 (user['id'], item_id),
             )
     return {'saved': body.saved}
+
+
+# Appointment scheduling for fictional doctors in the educational demo.
+SLOT_TIMES = tuple(
+    f'{hour:02d}:{minute:02d}'
+    for hour in range(9, 16)
+    for minute in (0, 30)
+    if hour != 12
+)
+
+
+def parse_booking_date(value: str) -> date:
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        raise HTTPException(400, 'Choose a valid appointment date.')
+    if value != day.isoformat():
+        raise HTTPException(400, 'Use YYYY-MM-DD for the appointment date.')
+    today = date.today()
+    if not today <= day <= today + timedelta(days=90):
+        raise HTTPException(400, 'Choose a date within the next 90 days.')
+    return day
+
+
+def available_time_on(day: date, slot: str) -> bool:
+    if day.weekday() == 6 or slot not in SLOT_TIMES:
+        return False
+    return datetime.combine(day, clock_time.fromisoformat(slot)) > datetime.now()
+
+
+def require_doctor(connection, doctor_id: str):
+    doctor = connection.execute(
+        'SELECT id, name FROM doctors WHERE id = ?',
+        (doctor_id,),
+    ).fetchone()
+    if doctor is None:
+        raise HTTPException(404, 'Doctor not found.')
+    return doctor
+
+
+class AppointmentCreate(BaseModel):
+    doctor_id: str = Field(min_length=1, max_length=50)
+    appointment_date: str = Field(min_length=10, max_length=10)
+    appointment_time: str = Field(min_length=5, max_length=5)
+    booking_for: Literal['self', 'another'] = 'self'
+    patient_name: str = Field(min_length=2, max_length=100)
+    age: int | None = Field(default=None, ge=0, le=120)
+    gender: Literal['', 'Male', 'Female', 'Other'] = ''
+    note: str = Field(default='', max_length=300)
+
+
+@app.get('/api/doctors/{doctor_id}/availability')
+def doctor_availability(doctor_id: str, day: str, user=Depends(current_user)):
+    selected = parse_booking_date(day)
+    with db() as connection:
+        require_doctor(connection, doctor_id)
+        occupied = connection.execute(
+            '''
+            SELECT appointment_time FROM appointments
+            WHERE doctor_id = ? AND appointment_date = ? AND status = 'upcoming'
+            ''',
+            (doctor_id, day),
+        ).fetchall()
+    taken = {row['appointment_time'] for row in occupied}
+    return {
+        'day': day,
+        'slots': [
+            {'time': slot, 'available': available_time_on(selected, slot) and slot not in taken}
+            for slot in SLOT_TIMES
+        ],
+    }
+
+
+@app.post('/api/appointments', status_code=201)
+def create_appointment(body: AppointmentCreate, user=Depends(current_user)):
+    day = parse_booking_date(body.appointment_date)
+    if not available_time_on(day, body.appointment_time):
+        raise HTTPException(400, 'This time is outside the available schedule.')
+    patient_name = body.patient_name.strip()
+    if len(patient_name) < 2:
+        raise HTTPException(400, 'Enter a fictional patient name.')
+    appointment_id = uuid.uuid4().hex
+    with db() as connection:
+        require_doctor(connection, body.doctor_id)
+        result = connection.execute(
+            '''
+            INSERT INTO appointments (
+                id, user_id, doctor_id, appointment_date, appointment_time,
+                booking_for, patient_name, age, gender, note, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT DO NOTHING
+            RETURNING id
+            ''',
+            (
+                appointment_id, user['id'], body.doctor_id,
+                body.appointment_date, body.appointment_time,
+                body.booking_for, patient_name, body.age, body.gender,
+                body.note.strip(), int(time.time()),
+            ),
+        ).fetchone()
+        if result is None:
+            raise HTTPException(409, 'This time was just booked. Select another slot.')
+    return {'id': appointment_id, 'status': 'upcoming'}
+
+
+@app.get('/api/appointments')
+def list_appointments(user=Depends(current_user)):
+    with db() as connection:
+        rows = connection.execute(
+            '''
+            SELECT a.id, a.doctor_id, d.name AS doctor_name, d.specialty,
+                   a.appointment_date, a.appointment_time, a.status
+            FROM appointments AS a
+            JOIN doctors AS d ON d.id = a.doctor_id
+            WHERE a.user_id = ?
+            ORDER BY a.appointment_date, a.appointment_time
+            ''',
+            (user['id'],),
+        ).fetchall()
+    return [dict(row) for row in rows]
 
 
 app.mount(
