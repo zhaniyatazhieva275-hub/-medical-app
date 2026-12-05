@@ -313,6 +313,7 @@ async function renderAccountScreen() {
                 <p><a class="text-link" href="#home">Back to Home</a></p>
                 <p><a class="text-link" href="#favorites">Favorites</a></p>
                 <p><a class="text-link" href="#appointments">All Appointments</a></p>
+                <p><a class="text-link" href="#messages">Messages</a></p>
             </section>
             <button class="primary-button" id="logout-button" type="button">Log Out</button>
             <p class="stage-message" id="stage-message" role="status"></p>
@@ -518,7 +519,7 @@ async function renderHomeScreen() {
 
             <nav class="home-nav" aria-label="Main navigation">
                 <button type="button" class="active" id="home-nav-home" aria-current="page">${homeIcon("home")}<span>Home</span></button>
-                <button type="button" data-home-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#messages">${homeIcon("chat")}<span>Messages</span></a>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
                 <a href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
             </nav>
@@ -679,7 +680,7 @@ async function renderDoctorsScreen() {
             <p id="home-status" class="home-status" role="status"></p>
             <nav class="home-nav" aria-label="Main navigation">
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
-                <button type="button" data-catalog-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#messages">${homeIcon("chat")}<span>Messages</span></a>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
                 <a href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
             </nav>
@@ -863,6 +864,7 @@ async function renderDoctorProfile(id) {
                 <button class="profile-schedule-button" id="profile-schedule" type="button">
                     ${homeIcon("calendar")} Schedule
                 </button>
+                <a class="profile-chat-button" href="#message/${doctor.id}">${homeIcon("chat")} Message</a>
             </section>
             <section class="profile-description">
                 <h2>Profile</h2>
@@ -877,7 +879,7 @@ async function renderDoctorProfile(id) {
             <p id="home-status" class="home-status" role="status"></p>
             <nav class="home-nav" aria-label="Main navigation">
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
-                <button type="button" data-profile-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#messages">${homeIcon("chat")}<span>Messages</span></a>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
                 <a href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
             </nav>
@@ -1007,7 +1009,7 @@ async function renderFavoritesScreen() {
             <p id="home-status" class="home-status" role="status"></p>
             <nav class="home-nav" aria-label="Main navigation">
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
-                <button type="button" data-favorite-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#messages">${homeIcon("chat")}<span>Messages</span></a>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
                 <a href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
             </nav>
@@ -1172,7 +1174,7 @@ async function renderScheduleScreen(id = "", requestedDay = "") {
             </form>
             <nav class="home-nav" aria-label="Main navigation">
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
-                <button type="button" id="booking-message">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#messages">${homeIcon("chat")}<span>Messages</span></a>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
                 <a class="active" href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
             </nav>
@@ -1262,9 +1264,6 @@ async function renderScheduleScreen(id = "", requestedDay = "") {
         void loadSlots();
     });
     dayInput.addEventListener("change", changeDate);
-    document.getElementById("booking-message")?.addEventListener("click", () => {
-        status.textContent = "Messages are not available yet.";
-    });
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (submitting || !selectedTime || !form.reportValidity())
@@ -1398,7 +1397,7 @@ async function renderAppointmentDetails(id) {
             </section>
             <nav class="home-nav" aria-label="Main navigation">
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
-                <button id="appointment-message" type="button">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#messages">${homeIcon("chat")}<span>Messages</span></a>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
                 <a class="active" href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
             </nav>
@@ -1419,9 +1418,6 @@ async function renderAppointmentDetails(id) {
     showText("appointment-age", appointment.age === null ? "Not specified" : String(appointment.age));
     showText("appointment-gender", appointment.gender || "Not specified");
     showText("appointment-note", appointment.note || "No demo note provided.");
-    document.getElementById("appointment-message")?.addEventListener("click", () => {
-        showText("appointment-feedback", "Messaging will be available later.");
-    });
     const cancel = document.getElementById("appointment-cancel");
     const confirmation = document.getElementById("cancel-confirmation");
     const keep = document.getElementById("keep-appointment");
@@ -1555,7 +1551,7 @@ async function renderAppointmentsScreen() {
             <p id="history-feedback" class="home-status" role="status"></p>
             <nav class="home-nav" aria-label="Main navigation">
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
-                <button type="button" id="history-message">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#messages">${homeIcon("chat")}<span>Messages</span></a>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
                 <a class="active" href="#appointments" aria-current="page">${homeIcon("calendar")}<span>Appointments</span></a>
             </nav>
@@ -1598,12 +1594,6 @@ async function renderAppointmentsScreen() {
             });
             renderAppointmentHistory(items, status);
         });
-    });
-    document.getElementById("history-message")?.addEventListener("click", () => {
-        const feedback = document.getElementById("history-feedback");
-        if (feedback) {
-            feedback.textContent = "Messaging will be available later.";
-        }
     });
     const initialStatus = route === "#appointments/completed" ? "completed" : "upcoming";
     tabs.forEach((tab) => {
@@ -1688,7 +1678,7 @@ async function renderReviewScreen(id) {
             </form>
             <nav class="home-nav" aria-label="Main navigation">
                 <a href="#home">${homeIcon("home")}<span>Home</span></a>
-                <button type="button" id="review-messages">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#messages">${homeIcon("chat")}<span>Messages</span></a>
                 <a href="#account">${homeIcon("user")}<span>Profile</span></a>
                 <a class="active" href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
             </nav>
@@ -1734,9 +1724,6 @@ async function renderReviewScreen(id) {
     comment.addEventListener("input", () => {
         count.textContent = `${comment.value.length} / 500`;
     });
-    document.getElementById("review-messages")?.addEventListener("click", () => {
-        feedback.textContent = "Messaging will be available later.";
-    });
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (locked || !rating || submit.disabled) {
@@ -1769,9 +1756,160 @@ async function renderReviewScreen(id) {
     });
     refreshRating();
 }
+function messageNavigation() {
+    return `
+        <nav class="home-nav" aria-label="Main navigation">
+            <a href="#home">${homeIcon("home")}<span>Home</span></a>
+            <a href="#messages" class="active" aria-current="page">${homeIcon("chat")}<span>Messages</span></a>
+            <a href="#account">${homeIcon("user")}<span>Profile</span></a>
+            <a href="#appointments">${homeIcon("calendar")}<span>Appointments</span></a>
+        </nav>
+    `;
+}
+async function renderMessagesScreen() {
+    if (!root)
+        return;
+    const route = "#messages";
+    root.innerHTML = `<main class="home-screen"><p role="status">Loading messages...</p></main>`;
+    try {
+        await apiRequest("/api/me");
+    }
+    catch {
+        if (window.location.hash === route)
+            window.location.hash = "login";
+        return;
+    }
+    if (window.location.hash !== route)
+        return;
+    root.innerHTML = `
+        <main class="home-screen messages-screen" aria-labelledby="messages-title">
+            <header class="catalog-header">
+                <a class="back-link" href="#home" aria-label="Back to Home">‹</a>
+                <h1 id="messages-title">Messages</h1>
+                <span class="catalog-header-icon">${homeIcon("chat")}</span>
+            </header>
+            <p class="chat-notice">Demo conversations only. No real doctors are connected. Use fictional test messages, not personal or medical information.</p>
+            <section class="message-list" aria-label="Doctor conversations">
+                ${homeDoctors.map((doctor) => `
+                    <a class="message-contact" href="#message/${doctor.id}">
+                        <img src="/assets/${doctor.avatar}" alt="Illustrated doctor avatar">
+                        <div>
+                            <strong>${doctor.name}</strong>
+                            <span>${doctor.specialty}</span>
+                            <small>Open demo conversation</small>
+                        </div>
+                        <span aria-hidden="true">›</span>
+                    </a>
+                `).join("")}
+            </section>
+            ${messageNavigation()}
+        </main>
+    `;
+}
+function appendChatMessage(list, message) {
+    const article = document.createElement("article");
+    article.className = `chat-entry ${message.sender === "user" ? "outgoing" : "incoming"}`;
+    const label = document.createElement("small");
+    label.textContent = message.sender === "user" ? "You" : "Automated demo";
+    const bubble = document.createElement("p");
+    bubble.textContent = message.body;
+    const timestamp = document.createElement("time");
+    const date = new Date(message.created_at);
+    timestamp.dateTime = date.toISOString();
+    timestamp.textContent = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    article.append(label, bubble, timestamp);
+    list.append(article);
+}
+async function renderChatScreen(id) {
+    if (!root)
+        return;
+    const route = window.location.hash;
+    const doctor = getDoctorById(id);
+    if (!doctor) {
+        window.location.hash = "messages";
+        return;
+    }
+    root.innerHTML = `<main class="home-screen"><p role="status">Loading conversation...</p></main>`;
+    try {
+        await apiRequest("/api/me");
+    }
+    catch {
+        if (window.location.hash === route)
+            window.location.hash = "login";
+        return;
+    }
+    if (window.location.hash !== route)
+        return;
+    root.innerHTML = `
+        <main class="home-screen chat-screen" aria-labelledby="chat-title">
+            <header class="chat-header">
+                <a href="#messages" aria-label="Back to messages">‹</a>
+                <img src="/assets/${doctor.avatar}" alt="Illustrated doctor avatar">
+                <div><h1 id="chat-title">${doctor.name}</h1><small>Demo chat · automated replies</small></div>
+            </header>
+            <p class="chat-notice">Educational demo. Do not enter real personal or health information. This is not a medical consultation.</p>
+            <section id="chat-list" class="chat-list" aria-label="Conversation" aria-live="polite"></section>
+            <p id="chat-feedback" class="home-status" role="status"></p>
+            <form id="chat-form" class="chat-form">
+                <label for="chat-input" class="chat-input-label">Test message</label>
+                <textarea id="chat-input" rows="2" maxlength="500" placeholder="Write a fictional test message..." required></textarea>
+                <button type="submit" aria-label="Send message" disabled>➤</button>
+            </form>
+            ${messageNavigation()}
+        </main>
+    `;
+    const list = document.getElementById("chat-list");
+    const feedback = document.getElementById("chat-feedback");
+    const form = document.getElementById("chat-form");
+    const input = document.getElementById("chat-input");
+    const send = form.querySelector("button");
+    if (!list || !feedback)
+        return;
+    const endpoint = `/api/messages/${doctor.id}`;
+    try {
+        const messages = await apiRequest(endpoint);
+        if (window.location.hash !== route)
+            return;
+        messages.forEach((message) => appendChatMessage(list, message));
+        if (!messages.length)
+            feedback.textContent = "Start a demo conversation.";
+        list.scrollTop = list.scrollHeight;
+        send.disabled = false;
+    }
+    catch (error) {
+        feedback.textContent = error instanceof Error ? error.message : "Unable to load messages.";
+        return;
+    }
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const body = input.value.trim();
+        if (!body || send.disabled)
+            return;
+        send.disabled = true;
+        feedback.textContent = "";
+        try {
+            const messages = await apiRequest(endpoint, "POST", { body });
+            if (window.location.hash !== route)
+                return;
+            messages.forEach((message) => appendChatMessage(list, message));
+            input.value = "";
+            list.scrollTop = list.scrollHeight;
+        }
+        catch (error) {
+            feedback.textContent = error instanceof Error ? error.message : "Unable to send message.";
+        }
+        finally {
+            send.disabled = false;
+        }
+    });
+}
 function renderCurrentScreen() {
     window.clearTimeout(splashTimer);
     const hash = window.location.hash;
+    if (hash.startsWith("#message/")) {
+        void renderChatScreen(hash.slice("#message/".length));
+        return;
+    }
     if (hash.startsWith("#review/")) {
         void renderReviewScreen(hash.slice("#review/".length));
         return;
@@ -1790,6 +1928,9 @@ function renderCurrentScreen() {
         return;
     }
     switch (hash) {
+        case "#messages":
+            void renderMessagesScreen();
+            break;
         case "#appointments/completed":
         case "#appointments":
             void renderAppointmentsScreen();

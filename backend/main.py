@@ -463,6 +463,58 @@ def create_review(appointment_id: str, body: ReviewCreate, user=Depends(current_
     return dict(result)
 
 
+class MessageCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=500)
+
+
+@app.get('/api/messages/{doctor_id}')
+def list_messages(doctor_id: str, user=Depends(current_user)):
+    with db() as connection:
+        require_doctor(connection, doctor_id)
+        rows = connection.execute(
+            """
+            SELECT id, sender, body, created_at
+            FROM messages
+            WHERE user_id = ? AND doctor_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT 100
+            """,
+            (user['id'], doctor_id),
+        ).fetchall()
+    return [dict(row) for row in reversed(rows)]
+
+
+@app.post('/api/messages/{doctor_id}', status_code=201)
+def send_message(doctor_id: str, body: MessageCreate, user=Depends(current_user)):
+    message = body.body.strip()
+    if not message:
+        raise HTTPException(400, 'Enter a demo message.')
+
+    now = int(time.time() * 1000)
+    reply = (
+        'Automated demo reply: your test message was saved. '
+        'No real doctor receives this chat. For a medical question, contact a healthcare professional.'
+    )
+    messages = [
+        (str(uuid.uuid4()), 'user', message, now),
+        (str(uuid.uuid4()), 'demo', reply, now + 1),
+    ]
+    with db() as connection:
+        require_doctor(connection, doctor_id)
+        for message_id, sender, text, timestamp in messages:
+            connection.execute(
+                """
+                INSERT INTO messages (id, user_id, doctor_id, sender, body, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (message_id, user['id'], doctor_id, sender, text, timestamp),
+            )
+    return [
+        {'id': message_id, 'sender': sender, 'body': text, 'created_at': timestamp}
+        for message_id, sender, text, timestamp in messages
+    ]
+
+
 app.mount(
     '/',
     StaticFiles(directory=ROOT / 'frontend' / 'dist', html=True),

@@ -82,3 +82,15 @@ CREATE TABLE IF NOT EXISTS reviews (
     comment TEXT NOT NULL DEFAULT '' CHECK (length(comment) <= 500),
     created_at BIGINT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS messages (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    doctor_id TEXT NOT NULL REFERENCES doctors(id) ON DELETE CASCADE,
+    sender TEXT NOT NULL CHECK (sender IN ('user', 'demo')),
+    body TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 500),
+    created_at BIGINT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS messages_conversation_index
+    ON messages(user_id, doctor_id, created_at);
