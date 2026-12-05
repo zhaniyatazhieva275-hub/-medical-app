@@ -102,7 +102,7 @@ function renderLoginScreen(): void {
             <section class="auth-intro">
                 <h2>Welcome</h2>
                 <p>Sign in to manage your appointments and favorite doctors.</p>
-                <p class="demo-notice">Demo form only. Use fictional information.</p>
+                <p class="demo-notice">Educational demo. Use fictional information and a unique demo password.</p>
             </section>
 
             <form class="auth-form" id="login-form">
@@ -113,7 +113,7 @@ function renderLoginScreen(): void {
                 <label for="login-password">Password</label>
                 <div class="password-field">
                     <input id="login-password" type="password" autocomplete="off"
-                        placeholder="Enter demo password" minlength="8" required>
+                        placeholder="Enter demo password" minlength="8" maxlength="128" required>
                     <button id="toggle-password" type="button"
                         aria-controls="login-password" aria-pressed="false">Show</button>
                 </div>
@@ -141,14 +141,27 @@ function renderLoginScreen(): void {
         toggle.setAttribute("aria-pressed", String(visible));
     });
 
-    document.getElementById("login-form")?.addEventListener("submit", (event) => {
+    document.getElementById("login-form")?.addEventListener("submit", async (event) => {
         event.preventDefault();
-        showStageMessage("Form validated. Database authentication will be added in stage 5.");
-        password.value = "";
+        const identifier = document.getElementById("login-identifier") as HTMLInputElement;
+        const submit = (event.currentTarget as HTMLFormElement).querySelector<HTMLButtonElement>('button[type="submit"]');
+        if (submit) submit.disabled = true;
+        try {
+            await apiRequest("/api/login", "POST", {
+                identifier: identifier.value,
+                password: password.value,
+            });
+            window.location.hash = "account";
+        } catch (error) {
+            showStageMessage(error instanceof Error ? error.message : "Unable to sign in.");
+        } finally {
+            password.value = "";
+            if (submit) submit.disabled = false;
+        }
     });
 
     document.getElementById("forgot-password")?.addEventListener("click", () => {
-        showStageMessage("Password recovery is not connected in this stage.");
+        showStageMessage("Email password recovery is not available in this educational demo.");
     });
 
     document.getElementById("register-link")?.addEventListener("click", () => {
@@ -202,8 +215,8 @@ function renderRegisterScreen(): void {
                     autocomplete="off" required>
 
                 <p class="register-disclaimer">
-                    This form validates demo information locally.
-                    No account is created or saved yet.
+                    Your fictional demo account is stored in the project database.
+                    Do not enter real personal or medical information.
                 </p>
 
                 <button class="primary-button" type="submit">Sign Up</button>
@@ -243,7 +256,7 @@ function renderRegisterScreen(): void {
         showStageMessage("");
     });
 
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
         event.preventDefault();
 
         if (name.value.trim().length < 2) {
@@ -266,11 +279,86 @@ function renderRegisterScreen(): void {
             return;
         }
 
-        form.reset();
-        password.type = "password";
-        toggle.textContent = "Show";
-        toggle.setAttribute("aria-pressed", "false");
-        showStageMessage("Form validated successfully. No data was saved. You can return to Log In.");
+        const email = document.getElementById("register-email") as HTMLInputElement;
+        const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+        if (submit) submit.disabled = true;
+        try {
+            await apiRequest("/api/register", "POST", {
+                name: name.value.trim(),
+                email: email.value.trim(),
+                password: password.value,
+                phone: phone.value,
+                birth: birthDate.value,
+            });
+            form.reset();
+            window.location.hash = "account";
+        } catch (error) {
+            showStageMessage(error instanceof Error ? error.message : "Unable to create account.");
+        } finally {
+            password.value = "";
+            password.type = "password";
+            toggle.textContent = "Show";
+            toggle.setAttribute("aria-pressed", "false");
+            if (submit) submit.disabled = false;
+        }
+    });
+}
+
+async function apiRequest(path: string, method = "GET", body?: object): Promise<any> {
+    let response: Response;
+    try {
+        response = await fetch(path, {
+            method,
+            credentials: "same-origin",
+            headers: body ? { "Content-Type": "application/json" } : {},
+            body: body ? JSON.stringify(body) : undefined,
+        });
+    } catch {
+        throw new Error("Cannot connect to the server. Check that FastAPI is running.");
+    }
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(typeof data.detail === "string" ? data.detail : "Request failed. Check the entered values.");
+    }
+    return data;
+}
+
+async function renderAccountScreen(): Promise<void> {
+    if (!root) return;
+    root.innerHTML = `
+        <main class="auth-screen" aria-labelledby="account-title">
+            <header class="auth-header">
+                <h1 id="account-title">My Account</h1>
+            </header>
+            <section class="auth-intro">
+                <h2 id="account-name">Loading account...</h2>
+                <p id="account-email"></p>
+                <p>Your demo account is ready. The home page will be added next.</p>
+            </section>
+            <button class="primary-button" id="logout-button" type="button">Log Out</button>
+            <p class="stage-message" id="stage-message" role="status"></p>
+        </main>
+    `;
+    try {
+        const user = await apiRequest("/api/me");
+        if (window.location.hash !== "#account") return;
+        const nameElement = document.getElementById("account-name");
+        const emailElement = document.getElementById("account-email");
+        if (nameElement) nameElement.textContent = user.name;
+        if (emailElement) emailElement.textContent = user.email;
+    } catch {
+        if (window.location.hash === "#account") window.location.hash = "login";
+        return;
+    }
+
+    document.getElementById("logout-button")?.addEventListener("click", async () => {
+        try {
+            await apiRequest("/api/logout", "POST");
+            window.location.hash = "welcome";
+        } catch (error) {
+            showStageMessage(error instanceof Error ? error.message : "Logout failed.");
+        }
     });
 }
 
@@ -283,6 +371,9 @@ function renderCurrentScreen(): void {
             break;
         case "#login":
             renderLoginScreen();
+            break;
+        case "#account":
+            void renderAccountScreen();
             break;
         case "#register":
             renderRegisterScreen();
