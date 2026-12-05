@@ -133,7 +133,7 @@ function renderLoginScreen() {
                 identifier: identifier.value,
                 password: password.value,
             });
-            window.location.hash = "account";
+            window.location.hash = "home";
         }
         catch (error) {
             showStageMessage(error instanceof Error ? error.message : "Unable to sign in.");
@@ -264,7 +264,7 @@ function renderRegisterScreen() {
                 birth: birthDate.value,
             });
             form.reset();
-            window.location.hash = "account";
+            window.location.hash = "home";
         }
         catch (error) {
             showStageMessage(error instanceof Error ? error.message : "Unable to create account.");
@@ -309,7 +309,8 @@ async function renderAccountScreen() {
             <section class="auth-intro">
                 <h2 id="account-name">Loading account...</h2>
                 <p id="account-email"></p>
-                <p>Your demo account is ready. The home page will be added next.</p>
+                <p>Your demo account is ready.</p>
+                <p><a class="text-link" href="#home">Back to Home</a></p>
             </section>
             <button class="primary-button" id="logout-button" type="button">Log Out</button>
             <p class="stage-message" id="stage-message" role="status"></p>
@@ -341,6 +342,209 @@ async function renderAccountScreen() {
         }
     });
 }
+const homeDoctors = [
+    {
+        name: "Dr. Olivia Turner, M.D.",
+        specialty: "Dermato-Endocrinology",
+        gender: "Female",
+        avatar: "olivia.webp",
+        rating: "5.0",
+    },
+    {
+        name: "Dr. Alexander Bennett, Ph.D.",
+        specialty: "Dermato-Genetics",
+        gender: "Male",
+        avatar: "alex.webp",
+        rating: "4.5",
+    },
+    {
+        name: "Dr. Sophia Martinez, Ph.D.",
+        specialty: "Cosmetic Bioengineering",
+        gender: "Female",
+        avatar: "sophia.webp",
+        rating: "5.0",
+    },
+    {
+        name: "Dr. Michael Davidson, M.D.",
+        specialty: "Solar Dermatology",
+        gender: "Male",
+        avatar: "michael.webp",
+        rating: "4.8",
+    },
+];
+const homeIcons = {
+    home: '<path d="m3 10 9-7 9 7v10H3z M9 20v-7h6v7"/>',
+    chat: '<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2-4a8.5 8.5 0 1 1 15-4.5Z"/>',
+    user: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2Z"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M7 14h2m3 0h2m3 0h2"/>',
+    heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 1 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/>',
+    doctor: '<path d="M4 3v6a5 5 0 0 0 10 0V3M4 3h3m4 0h3M9 14v3a4 4 0 0 0 8 0v-3"/><circle cx="17" cy="11" r="3"/>',
+    search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>',
+};
+function homeIcon(name) {
+    return `<svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true">${homeIcons[name]}</svg>`;
+}
+function homeDate(offset) {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    return date;
+}
+function renderHomeDoctors(query = "") {
+    const list = document.getElementById("home-doctors");
+    if (!list) {
+        return;
+    }
+    const search = query.trim().toLowerCase();
+    const filtered = homeDoctors.filter((doctor) => {
+        const description = `${doctor.name} ${doctor.specialty} ${doctor.gender}`;
+        return description.toLowerCase().includes(search);
+    });
+    list.innerHTML = filtered.map((doctor) => `
+        <article class="home-doctor-card">
+            <img class="home-portrait" src="/assets/${doctor.avatar}"
+                alt="${doctor.gender} doctor avatar">
+            <div class="home-doctor-content">
+                <div class="home-doctor-name">
+                    <strong>${doctor.name}</strong>
+                    <span>${doctor.specialty}</span>
+                </div>
+                <div class="home-doctor-meta">
+                    <span>★ ${doctor.rating}</span>
+                    <span>${doctor.gender}</span>
+                    <span class="home-demo-label">Demo</span>
+                </div>
+            </div>
+        </article>
+    `).join("");
+    if (filtered.length === 0) {
+        list.innerHTML = '<p class="home-empty">No doctors match your search.</p>';
+    }
+}
+function renderHomeCalendar(offset = 0) {
+    const days = document.getElementById("home-days");
+    const dateLabel = document.getElementById("home-date-label");
+    if (!days || !dateLabel) {
+        return;
+    }
+    days.innerHTML = Array.from({ length: 6 }, (_, index) => {
+        const date = homeDate(index);
+        const weekday = date.toLocaleDateString("en-US", { weekday: "short" });
+        return `
+            <button type="button" class="home-day ${index === offset ? "selected" : ""}"
+                data-home-day="${index}" aria-pressed="${index === offset}">
+                <strong>${date.getDate()}</strong>
+                <span>${weekday.toUpperCase()}</span>
+            </button>
+        `;
+    }).join("");
+    dateLabel.textContent = homeDate(offset).toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "short",
+        day: "numeric",
+    }) + (offset === 0 ? " · Today" : "");
+    days.querySelectorAll("[data-home-day]").forEach((button) => {
+        button.addEventListener("click", () => {
+            renderHomeCalendar(Number(button.dataset.homeDay));
+        });
+    });
+}
+function homeFeatureMessage(message) {
+    const status = document.getElementById("home-status");
+    if (status) {
+        status.textContent = message;
+    }
+}
+async function renderHomeScreen() {
+    if (!root) {
+        return;
+    }
+    root.innerHTML = `
+        <main class="home-screen" aria-labelledby="home-title">
+            <header class="home-header">
+                <div id="home-avatar" class="home-user-avatar" aria-hidden="true">${homeIcon("user")}</div>
+                <div class="home-greeting">
+                    <span>Hi, Welcome Back</span>
+                    <h1 id="home-title">Loading...</h1>
+                </div>
+                <button class="home-round" data-home-feature="Notifications are not available yet."
+                    type="button" aria-label="Notifications">${homeIcon("bell")}</button>
+                <button class="home-round" data-home-feature="Settings will be added later."
+                    type="button" aria-label="Settings">${homeIcon("settings")}</button>
+            </header>
+
+            <div class="home-tools">
+                <button type="button" id="home-doctor-shortcut">${homeIcon("doctor")}Doctors</button>
+                <button type="button" data-home-feature="Favorites will be available after the favorites page is added.">
+                    ${homeIcon("heart")}Favorite
+                </button>
+                <label class="home-search" for="home-search">
+                    <input id="home-search" type="search" placeholder="Search doctors" aria-label="Search doctors">
+                    ${homeIcon("search")}
+                </label>
+            </div>
+
+            <section class="home-calendar" aria-label="Your schedule">
+                <div id="home-days" class="home-days"></div>
+                <div class="home-schedule-box">
+                    <h2 id="home-date-label"></h2>
+                    <div class="home-timeline"><span>9 AM</span><span></span></div>
+                    <div class="home-timeline"><span>10 AM</span><p>No appointments yet</p></div>
+                    <div class="home-timeline"><span>11 AM</span><span></span></div>
+                    <div class="home-timeline"><span>12 PM</span><span></span></div>
+                </div>
+            </section>
+
+            <section class="home-specialists" aria-label="Doctor previews">
+                <h2>Our specialists</h2>
+                <div id="home-doctors" class="home-doctors"></div>
+                <p class="home-disclaimer">Illustrative profiles and ratings. Educational demo, not a medical service.</p>
+            </section>
+            <p id="home-status" class="home-status" role="status" aria-live="polite"></p>
+
+            <nav class="home-nav" aria-label="Main navigation">
+                <button type="button" class="active" id="home-nav-home" aria-current="page">${homeIcon("home")}<span>Home</span></button>
+                <button type="button" data-home-feature="Messages will be available later.">${homeIcon("chat")}<span>Messages</span></button>
+                <a href="#account">${homeIcon("user")}<span>Profile</span></a>
+                <button type="button" data-home-feature="Appointment booking will be added later.">${homeIcon("calendar")}<span>Schedule</span></button>
+            </nav>
+        </main>
+    `;
+    try {
+        const user = await apiRequest("/api/me");
+        if (window.location.hash !== "#home") {
+            return;
+        }
+        const title = document.getElementById("home-title");
+        if (title) {
+            title.textContent = user.name;
+        }
+        const avatar = document.getElementById("home-avatar");
+        if (avatar && typeof user.name === "string" && user.name.trim()) {
+            avatar.textContent = user.name.trim().charAt(0).toUpperCase();
+        }
+    }
+    catch {
+        if (window.location.hash === "#home") {
+            window.location.hash = "login";
+        }
+        return;
+    }
+    renderHomeCalendar();
+    renderHomeDoctors();
+    const search = document.getElementById("home-search");
+    search.addEventListener("input", () => renderHomeDoctors(search.value));
+    document.getElementById("home-doctor-shortcut")?.addEventListener("click", () => {
+        search.focus();
+    });
+    document.getElementById("home-nav-home")?.addEventListener("click", () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    document.querySelectorAll("[data-home-feature]").forEach((button) => {
+        button.addEventListener("click", () => homeFeatureMessage(button.dataset.homeFeature || ""));
+    });
+}
 function renderCurrentScreen() {
     window.clearTimeout(splashTimer);
     switch (window.location.hash) {
@@ -349,6 +553,9 @@ function renderCurrentScreen() {
             break;
         case "#login":
             renderLoginScreen();
+            break;
+        case "#home":
+            void renderHomeScreen();
             break;
         case "#account":
             void renderAccountScreen();

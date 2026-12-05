@@ -380,3 +380,343 @@ button:focus-visible {
 .text-link:hover {
     text-decoration: underline;
 }
+
+/* Home screen */
+.home-screen {
+    width: min(100%, 430px);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    background: var(--white);
+    color: #172033;
+    padding: 24px 0 14px;
+}
+
+.home-header {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0 18px 14px;
+}
+
+.home-icon {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    flex-shrink: 0;
+}
+
+.home-user-avatar {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #d7e1ff;
+    color: var(--blue);
+    font-size: 21px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.home-greeting {
+    flex: 1;
+    min-width: 0;
+}
+
+.home-greeting span {
+    color: #5272bd;
+    font-size: 12px;
+}
+
+.home-greeting h1 {
+    margin: 3px 0 0;
+    font-size: 17px;
+    overflow-wrap: anywhere;
+}
+
+.home-round {
+    border: 0;
+    border-radius: 50%;
+    background: #e6ecff;
+    color: var(--blue);
+    width: 33px;
+    height: 33px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.home-round .home-icon {
+    width: 18px;
+    height: 18px;
+}
+
+.home-tools {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 18px 14px;
+}
+
+.home-tools > button {
+    border: 0;
+    padding: 0 2px;
+    background: transparent;
+    color: var(--blue);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.home-search {
+    background: #d0d9ff;
+    border-radius: 24px;
+    display: flex;
+    align-items: center;
+    padding: 6px 10px;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+    color: var(--blue);
+}
+
+.home-search input {
+    font: inherit;
+    font-size: 12px;
+    background: transparent;
+    color: #203152;
+    border: 0;
+    min-width: 0;
+    width: 100%;
+    padding: 4px;
+    outline-offset: 2px;
+}
+
+.home-search .home-icon {
+    width: 18px;
+    height: 18px;
+}
+
+.home-calendar {
+    background: #cbd6ff;
+    padding: 16px 18px 18px;
+}
+
+.home-days {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 7px;
+    margin-bottom: 12px;
+}
+
+.home-day {
+    border: 0;
+    border-radius: 18px;
+    min-height: 60px;
+    background: #fff;
+    color: #172033;
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+.home-day strong {
+    font-size: 22px;
+}
+
+.home-day span {
+    font-size: 10px;
+}
+
+.home-day.selected {
+    background: var(--blue);
+    color: #fff;
+}
+
+.home-schedule-box {
+    background: #fff;
+    border-radius: 20px;
+    padding: 12px 14px;
+}
+
+.home-schedule-box h2 {
+    margin: 0 0 10px;
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 500;
+    text-align: right;
+}
+
+.home-timeline {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    gap: 6px;
+    color: #5272bd;
+    font-size: 11px;
+    min-height: 24px;
+    align-items: center;
+}
+
+.home-timeline > span:last-child {
+    border-top: 1px dashed #afc0ee;
+}
+
+.home-timeline p {
+    margin: 0;
+    background: #edf1ff;
+    padding: 8px 12px;
+    border-radius: 9px;
+    color: #425981;
+}
+
+.home-specialists {
+    padding: 14px 18px 4px;
+}
+
+.home-specialists h2 {
+    margin: 0 0 10px;
+    color: var(--blue);
+    font-size: 16px;
+}
+
+.home-doctors {
+    display: grid;
+    gap: 9px;
+}
+
+.home-doctor-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px;
+    background: #ccd7ff;
+    border-radius: 16px;
+}
+
+.home-portrait {
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.home-doctor-content {
+    min-width: 0;
+    flex: 1;
+}
+
+.home-doctor-name {
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border-radius: 11px;
+    padding: 7px 10px;
+    gap: 3px;
+}
+
+.home-doctor-name strong {
+    color: #2153d5;
+    font-size: 12px;
+}
+
+.home-doctor-name span {
+    font-size: 11px;
+    line-height: 1.3;
+}
+
+.home-doctor-meta {
+    display: flex;
+    gap: 5px;
+    margin-top: 5px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.home-doctor-meta span {
+    border-radius: 12px;
+    padding: 3px 7px;
+    background: #fff;
+    font-size: 10px;
+    color: #2453ce;
+}
+
+.home-doctor-meta .home-demo-label {
+    margin-left: auto;
+    background: transparent;
+    color: #425981;
+}
+
+.home-disclaimer,
+.home-empty,
+.home-status {
+    color: #526482;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.home-status {
+    margin: 0 18px 8px;
+}
+
+.home-status:empty {
+    display: none;
+}
+
+.home-nav {
+    position: sticky;
+    bottom: 10px;
+    margin: auto 18px 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--blue);
+    border-radius: 28px;
+    padding: 10px 7px;
+    box-shadow: 0 5px 15px #245cf425;
+}
+
+.home-nav button,
+.home-nav a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font: inherit;
+    font-size: 9px;
+    color: #e7edff;
+    border: 0;
+    background: transparent;
+    text-decoration: none;
+    cursor: pointer;
+    border-radius: 14px;
+}
+
+.home-nav .active {
+    color: #fff;
+    font-weight: 700;
+}
+
+@media (min-width: 600px) {
+    .home-screen {
+        min-height: min(880px, 94dvh);
+        margin: 12px 0;
+        border-radius: 30px;
+        box-shadow: 0 24px 70px #183d9c26;
+    }
+}
